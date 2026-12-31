@@ -4,8 +4,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -24,8 +23,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Check Android SDK
+        run: |
+          echo "$ANDROID_HOME"
+          ls "$ANDROID_HOME"
+          sdkmanager --version
+
+      - name: Accept Android licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -36,7 +42,7 @@ jobs:
       - name: Build APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Rename APK
+      - name: Prepare APK
         run: |
           mkdir -p output
           cp app/build/outputs/apk/debug/app-debug.apk output/PhienDich.apk
