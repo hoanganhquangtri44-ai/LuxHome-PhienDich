@@ -25,6 +25,8 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private boolean active,automatic,review,lockVietnamese;
     private int primary;
+    private boolean flagMode;
+    private boolean filtered,onDevice;
     private MidnightButton guestFlag,ownerFlag,mic;
     private ConversationPanel top,bottom;
 
@@ -36,6 +38,8 @@ public class MainActivity extends Activity {
         pair.restore(prefs.getInt("guest",1),prefs.getInt("owner",2),
                 !prefs.getBoolean("order406",false));
         savePair();
+        onDevice=prefs.getBoolean("onDevice",false);
+        filtered=Build.VERSION.SDK_INT>=33 && prefs.getBoolean("filtered",false);
         lockVietnamese=prefs.getBoolean("lockVi",false);
         automatic=prefs.getBoolean("auto",true);
         review=prefs.getBoolean("review",false);
@@ -55,11 +59,13 @@ public class MainActivity extends Activity {
         root.addView(bar,new LinearLayout.LayoutParams(-1,0,6));
         root.addView(bottom,new LinearLayout.LayoutParams(-1,0,47));
         control(bar,MidnightButton.Icon.SETTINGS,"Cài đặt",this::settings);
-        guestFlag=control(bar,MidnightButton.Icon.GUEST,"Khách",()->choose(true));
-        ownerFlag=control(bar,MidnightButton.Icon.OWNER,"Bạn",()->choose(false));
-        mic=control(bar,MidnightButton.Icon.MIC,"Bắt đầu phiên dịch",this::begin);
         control(bar,MidnightButton.Icon.STOP,"Dừng",()->stop("Đã dừng"));
         control(bar,MidnightButton.Icon.COPY,"Sao chép",this::copy);
+        mic=control(bar,MidnightButton.Icon.MIC,"Bắt đầu phiên dịch",()->begin(-1));
+        guestFlag=control(bar,MidnightButton.Icon.GUEST,"Khách",()->begin(pair.guest));
+        ownerFlag=control(bar,MidnightButton.Icon.OWNER,"Bạn",()->begin(pair.owner));
+        guestFlag.setOnLongClickListener(v->{choose(true);return true;});
+        ownerFlag.setOnLongClickListener(v->{choose(false);return true;});
         setContentView(root);
         render(false);
     }
@@ -94,7 +100,10 @@ public class MainActivity extends Activity {
         stop("");
         String[] items={(bilingual()?"✓ ":"")+"Tự nhận diện hai ngôn ngữ",
                 (review?"✓ ":"")+"Duyệt câu","Gõ câu","Xóa lịch sử",
-                "Đổi chỗ hai ngôn ngữ",(locked()?"✓ ":"")+"Mic chỉ nghe tiếng Việt"};
+                "Đổi chỗ hai ngôn ngữ",(locked()?"✓ ":"")+"Mic chỉ nghe tiếng Việt",
+                (filtered?"✓ ":"")+"Giảm tiếng ồn (thử nghiệm)",
+                (onDevice?"✓ ":"")+"Chỉ nhận giọng trên máy",
+                "Tải trước gói dịch • "+CODES[pair.owner]+" ↔ "+CODES[pair.guest]};
         new AlertDialog.Builder(this).setTitle("Cài đặt").setItems(items,(d,i)->{
             if(i==2){typeText();return;}
             if(i==3){
@@ -108,6 +117,31 @@ public class MainActivity extends Activity {
                 pair.select(true,pair.owner);
                 savePair();
                 render(false);
+                return;
+            }
+            if(i==8){
+                String source=CODES[pair.owner],target=CODES[pair.guest];
+                notice("Đang chuẩn bị gói dịch. Lần đầu nên dùng Wi-Fi.");
+                engine.prepare(source,target).addOnCompleteListener(this,t->
+                    notice(t.isSuccessful()?"Gói dịch "+source+" ↔ "+target+" đã sẵn sàng"
+                        :"Chưa tải được gói dịch. Kiểm tra mạng và dung lượng máy."));
+                return;
+            }
+            if(i==7){
+                if(!onDevice && !SpeechInput.localAvailable(this)){
+                    notice("Thiết bị chưa có dịch vụ nhận giọng trên máy.");
+                    return;
+                }
+                onDevice=!onDevice;
+                prefs.edit().putBoolean("onDevice",onDevice).apply();
+                settings();
+                return;
+            }
+            if(i==6){
+                if(Build.VERSION.SDK_INT<33){notice("Cần Android 13 trở lên");return;}
+                filtered=!filtered;
+                prefs.edit().putBoolean("filtered",filtered).apply();
+                settings();
                 return;
             }
             if(i==5){
@@ -160,15 +194,17 @@ public class MainActivity extends Activity {
         if(!msg.isEmpty())Toast.makeText(this,msg,Toast.LENGTH_SHORT).show();
     }
 
-    private void begin(){
-        if(active||state.phase()!=ConversationState.Phase.STOPPED)return;
+    private void begin(int requested){
+        if(active && flagMode && requested==primary)return;
+        stop("");
         if(!prefs.getBoolean("notice",false)){
             new AlertDialog.Builder(this).setMessage("Xin phép khách trước khi thu. Dịch vụ nhận giọng có thể gửi âm thanh qua mạng.")
-                .setPositiveButton("Tiếp tục",(d,w)->{prefs.edit().putBoolean("notice",true).apply();begin();})
+                .setPositiveButton("Tiếp tục",(d,w)->{prefs.edit().putBoolean("notice",true).apply();begin(requested);})
                 .setNegativeButton("Hủy",null).show();
-        }else if(locked()||automatic)start(pair.preferred());
+        }else if(requested>=0)start(requested,true);
+        else if(locked()||automatic)start(pair.preferred(),false);
         else new AlertDialog.Builder(this).setTitle("Ai đang nói?")
-            .setItems(new String[]{NAMES[pair.owner],NAMES[pair.guest]},(d,i)->start(i==0?pair.owner:pair.guest)).show();
+            .setItems(new String[]{NAMES[pair.owner],NAMES[pair.guest]},(d,i)->start(i==0?pair.owner:pair.guest,true)).show();
     }
     private final LiveQueue drafts=new LiveQueue();
 
@@ -185,25 +221,50 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void start(int source){
+    private void speaking(int language){
+        guestFlag.speaking(language==pair.guest);
+        ownerFlag.speaking(language==pair.owner);
+    }
+
+    private void start(int source,boolean manual){
         stop("");
+        flagMode=manual;
         primary=source;
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1);
             return;
         }
-        if(!SpeechRecognizer.isRecognitionAvailable(this)){
+        if(onDevice && !SpeechInput.localAvailable(this)){
+            stop("Không có bộ nhận giọng trên máy. Kiểm tra Cài đặt.");
+            return;
+        }
+        if(!onDevice && !SpeechRecognizer.isRecognitionAvailable(this)){
             stop("Không có dịch vụ giọng nói. Chọn Gõ câu để dịch.");
             return;
         }
         active=true;
-        input=new SpeechInput(this,new SpeechInput.Callback(){
+        SpeechRecognizer service;
+        try{
+            service=onDevice?SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                    :SpeechRecognizer.createSpeechRecognizer(this);
+        }catch(UnsupportedOperationException|SecurityException e){
+            stop("Không thể mở dịch vụ nhận giọng. Kiểm tra Cài đặt.");
+            return;
+        }
+        input=new SpeechInput(service,new SpeechInput.Callback(){
             private int preview=-1;
+            private boolean ended;
+            public void voice(boolean talking,String tag){
+                ended=!talking;
+                int src=flagMode||!bilingual()?primary:pair.identify(tag,-1);
+                speaking(talking?src:-1);
+            }
             public void partial(String text,String tag){
                 if(!state.acceptsMicrophone()||text==null)return;
-                int src=bilingual()?pair.spoken(text,tag,primary):primary;
+                int src=!flagMode && bilingual()?pair.spoken(text,tag,primary):primary;
                 if(preview!=-1 && preview!=src)render(false);
                 preview=src;
+                if(!ended)speaking(src);
                 top.receiving(src==pair.guest);
                 bottom.receiving(src==pair.owner);
                 (src==pair.owner?bottom:top).write("… "+text,false);
@@ -214,8 +275,10 @@ public class MainActivity extends Activity {
             }
             public void result(java.util.ArrayList<String> choices,String tag){
                 String text=choices.get(0);
+                speaking(-1);
+                ended=false;
                 drafts.reset();
-                int src=bilingual()?pair.spoken(text,tag,primary):primary;
+                int src=!flagMode && bilingual()?pair.spoken(text,tag,primary):primary;
                 mic.listening(false);
                 render(false);
                 preview=-1;
@@ -223,7 +286,20 @@ public class MainActivity extends Activity {
                 else translate(text,text,src);
             }
             public void error(int code){
+                speaking(-1);
+                ended=false;
                 drafts.reset();
+                if(code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
+                        code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED){
+                    stop("Thiếu gói nhận giọng. Kiểm tra ngôn ngữ trong Android hoặc thử chạm từng cờ.");
+                    return;
+                }
+                if(filtered && code!=SpeechRecognizer.ERROR_NETWORK
+                        && code!=SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                        && code!=SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
+                    fallbackMic();
+                    return;
+                }
                 if(code==SpeechRecognizer.ERROR_NO_MATCH || code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
                     render(false);
                     handler.postDelayed(()->listen(),700);
@@ -235,16 +311,26 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
-        if(request==1 && results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)start(primary);
+        if(request==1 && results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)start(primary,flagMode);
         else notice("Cần quyền mic để phiên dịch");
+    }
+
+    private void fallbackMic(){
+        if(!active||!filtered)return;
+        filtered=false;
+        prefs.edit().putBoolean("filtered",false).apply();
+        stop("Không nhận được câu qua bộ lọc. Đã chuyển về mic thường.");
+        handler.postDelayed(()->start(primary,flagMode),400);
     }
 
     private void listen(){
         if(!active)return;
         state.start();
         mic.listening(true);
+        guestFlag.setSelected(flagMode && primary==pair.guest);
+        ownerFlag.setSelected(flagMode && primary==pair.owner);
         try {
-            input.start(TAGS[primary],TAGS[pair.other(primary)],bilingual());
+            input.start(TAGS[primary],TAGS[pair.other(primary)],!flagMode && bilingual(),filtered,this::fallbackMic);
         } catch(SecurityException e){
             stop("Không truy cập được mic. Kiểm tra quyền hoặc chọn Gõ câu.");
         }
@@ -341,7 +427,10 @@ public class MainActivity extends Activity {
 
     private void stop(String message){
         drafts.reset();
+        speaking(-1);
         active=false;
+        guestFlag.setSelected(false);
+        ownerFlag.setSelected(false);
         if(confirmation!=null){confirmation.dismiss();confirmation=null;}
         state.stop();
         handler.removeCallbacksAndMessages(null);

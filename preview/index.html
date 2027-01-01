@@ -1,0 +1,147 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#192b3c"><title>LuxHome · Thử Midnight</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192b3c;color:#f6faff;font:16px system-ui;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);display:grid;grid-template-rows:47% 6% 47%;overflow:hidden}section{background:#354a61;border-radius:12px;display:flex;flex-direction:column;min-height:0;padding:8px 16px}section:first-child{background:#26394f;transform:rotate(180deg)}header{text-align:right;color:#cedcea;font-size:15px}header.live,#mic.live{color:#80ffd7}.past{font-size:17px;line-height:1.35;color:#c1cedb;overflow:auto;flex:none;height:2.7em;max-height:70%;overscroll-behavior:contain;white-space:pre-line}.current{flex:1;min-height:0;overflow:auto;display:flex;align-items:safe center;justify-content:safe center;text-align:center;font-weight:600;font-size:clamp(21px,6.6vw,32px);line-height:1.3;overflow-wrap:anywhere}button,select,input{font:inherit;color:inherit;background:transparent;border:0;padding:0;cursor:pointer}button:active{background:#ffffff18}.grip{touch-action:none;height:32px;flex:none;background:linear-gradient(#ffffff26,#ffffff26) center/100% 1px no-repeat}.grip:after{content:'';display:block;width:48px;height:5px;border-radius:6px;margin:auto;background:#98afc4}nav{display:grid;grid-template-columns:repeat(6,1fr);color:#b1c7d8;min-height:0}nav button{display:grid;place-items:center;min-height:0;font-size:min(3.9dvh,9vw);line-height:1}svg{width:min(7vw,3.8dvh);height:100%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}dialog{color:white;background:#26394f;border:1px solid #586f89;border-radius:18px;width:min(92%,410px);padding:18px}dialog::backdrop{background:#06101dc4}dialog button,dialog input{display:block;border-radius:9px;background:#354a61;padding:11px;width:100%;margin:6px 0;text-align:left}dialog button:last-child{color:#80ffd7;text-align:center}p{font-size:14px;color:#cedcea}#tip{position:fixed;bottom:4%;left:5%;width:90%;text-align:center;background:#102134;color:#bcf9e9;border-radius:12px;padding:10px;font-size:14px;pointer-events:none}
+nav button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}nav button.live:nth-last-child(-n+2){box-shadow:inset 0 -3px #80ffd7;background:#80ffd714}
+nav button.live:nth-last-child(-n+2){background:#80ffd729;border-radius:9px;box-shadow:inset 0 -3px #80ffd7}
+nav button.live:nth-last-child(-n+2)::after{content:"";position:absolute;top:4px;right:4px;background:#80ffd7;width:7px;height:7px;border-radius:50%}
+nav button{position:relative}
+@property --angle {syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes orbit {to{--angle:360deg}}
+nav button.speaking::before{content:"";position:absolute;inset:2px;border-radius:12px;padding:2.5px;pointer-events:none;
+ background:conic-gradient(from var(--angle),#63ffc944 15%,#4ddaff 58%,#73ffd2 84%,white 98%,#63ffc944);
+ -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;
+ filter:drop-shadow(0 0 3px #61ffd7);animation:orbit 1.1s linear infinite}
+@media(prefers-reduced-motion:reduce){nav button.speaking::before{animation:none;background:#80ffd7}}
+</style>
+<section></section><nav>
+<button aria-label="Cài đặt" id="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></button>
+
+<button id="halt" aria-label="Dừng"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+<button id="copy" aria-label="Sao chép"><svg viewBox="0 0 24 24"><rect x="7" y="6" width="14" height="16" rx="2"/><path d="M3 17V2h13"/></svg></button>
+<button id="mic" aria-label="Thử mic"><svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M4 11a8 8 0 0 0 16 0M12 19v4"/></svg></button>
+<button aria-label="Ngôn ngữ khách"></button><button aria-label="Ngôn ngữ chủ"></button></nav><section></section><dialog id="menu"></dialog><div id="tip" hidden></div>
+<script>
+const langs=['Tiếng Việt','Русский','English','中文','한국어'],tags=['vi-VN','ru-RU','en-GB','zh-CN','ko-KR'],flags=['🇻🇳','🇷🇺','🇬🇧','🇨🇳','🇰🇷']
+const demo=[
+['Khi nào có thể dọn vào?','Когда можно въехать?','When can I move in?','什么时候能入住？','언제 입주할 수 있나요?'],
+['Tiền cọc bao nhiêu?','Какой залог?','How much is the deposit?','押金是多少？','보증금은 얼마예요?'],
+['Có ban công không?','Есть балкон?','Is there a balcony?','有阳台吗？','발코니가 있나요?'],
+['Căn hộ có nội thất không?','Есть ли мебель?','Is it furnished?','有家具吗？','가구가 있나요?'],
+['Hôm nay xem nhà được không?','Можно посмотреть сегодня?','Can we see it today?','今天能看房吗？','오늘 집을 볼 수 있나요?'],
+['Căn hộ này cho thuê 15 triệu đồng mỗi tháng.','Аренда квартиры — 15 миллионов донгов в месяц.','The rent is 15 million dong per month.','月租是一千五百万越南盾。','월세는 1,500만 동입니다.']]
+const panels=[...document.querySelectorAll('section')], buttons=document.querySelectorAll('nav button')
+let pair=JSON.parse(localStorage.midnightPair||'[1,0]'), rows=demo.slice(),rec,seq=0,timer
+function notify(t){clearTimeout(timer);tip.textContent=t;tip.hidden=false;timer=setTimeout(()=>tip.hidden=true,3800)}
+panels.forEach((p,i)=>{
+ p.innerHTML='<header></header><div class="past"></div><button class="grip" aria-label="Mở rộng lịch sử"></button><div class="current"></div>'
+ let [,past,g]=p.children,y,h,level=0
+ function size(n){level=n;past.style.height=['2.7em','46%','68%'][n];if(!n)past.scrollTop=past.scrollHeight}
+ g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);y=e.clientY;h=past.offsetHeight}
+ g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))past.style.height=Math.max(46,h+(i?1:-1)*(e.clientY-y))+'px'}
+ g.onpointerup=e=>{let ratio=past.offsetHeight/p.clientHeight;size(Math.abs(e.clientY-y)<6?(level?0:1):ratio<.3?0:ratio<.55?1:2)}
+ g.onpointercancel=()=>size(level)
+ g.onclick=e=>{if(e.detail===0)size(level?0:1)}
+ const flagButton=buttons[i+4]
+ let holding,consumed=false
+ flagButton.oncontextmenu=e=>e.preventDefault()
+ flagButton.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  consumed=false
+  clearTimeout(holding)
+  holding=setTimeout(()=>{consumed=true;choose()},500)
+ }
+ flagButton.onpointerup=flagButton.onpointerleave=flagButton.onpointercancel=()=>clearTimeout(holding)
+ flagButton.onclick=e=>{
+  if(consumed && e.detail){consumed=false;return}
+  navigator.vibrate?.(22)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   flagButton.animate([{transform:'scale(1)'},{transform:'scale(.84)',background:'#80ffd766'},{transform:'scale(1)'}],{duration:220})
+  if(selected===i)return
+  end()
+  if(!sessionStorage.micNotice){
+   dialog('Thử mic · '+langs[pair[i]],[['Bắt đầu',()=>{sessionStorage.micNotice='1';listen(i)}]],'Xin phép khách trước khi thu. Chrome có thể gửi âm thanh tới dịch vụ nhận giọng. Chạm cờ một lần để nghe liên tục. Giữ cờ để đổi ngôn ngữ. Bấm Dừng để tắt mic.')
+  }else listen(i)
+ }
+ function choose(){end();dialog(i?'Ngôn ngữ của bạn':'Ngôn ngữ của khách',langs.map((l,j)=>[flags[j]+' '+l,()=>{if(pair[1-i]===j)pair.reverse();else pair[i]=j;localStorage.midnightPair=JSON.stringify(pair);rows=demo.slice();draw()}]))}
+})
+function draw(){panels.forEach((p,i)=>{let [head,past,,current]=p.children,l=pair[i];buttons[i+4].textContent=flags[l];buttons[i+4].ariaLabel=(i?"Bạn":"Khách")+", "+langs[l]+". Chạm để nói, giữ để đổi tiếng";head.textContent=langs[l];past.textContent=rows.slice(0,-1).map(r=>r[l]).join('\n');past.scrollTop=past.scrollHeight;current.textContent=rows.at(-1)?.[l]||''})}
+function dialog(title,options,info=''){menu.replaceChildren();let h=document.createElement('strong');h.textContent=title;menu.append(h);if(info){let p=document.createElement('p');p.textContent=info;menu.append(p)}for(let [label,fn] of [...options,['Đóng',()=>{}]]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{menu.close();fn()};menu.append(b)}menu.showModal()}
+let selected=-1,restartTimer
+function speaking(side){
+ buttons[4].classList.toggle('speaking',side===0)
+ buttons[5].classList.toggle('speaking',side===1)
+}
+function end(){speaking(-1);selected=-1;clearTimeout(restartTimer);buttons.forEach(b=>b.setAttribute('aria-pressed','false'));buttons.forEach(b=>b.classList.remove("live"));seq++;if(rec){rec.abort();rec=null}mic.classList.remove('live');panels.forEach(p=>p.firstChild.classList.remove('live'))}
+function norm(t){return t.toLowerCase().replace(/[\s.,?!。？！]/g,'')}
+async function commit(i,text,id){
+ let a=pair[i],b=pair[1-i],row=[];row[a]=text
+ let matched=demo.find(r=>norm(r[a])===norm(text))
+ if(matched)row[b]=matched[b]
+ else try{
+  const opts={sourceLanguage:tags[a].split('-')[0],targetLanguage:tags[b].split('-')[0]}
+  if(!window.Translator||await Translator.availability(opts)!=='available')throw Error()
+  const tr=await Translator.create(opts);try{row[b]=await tr.translate(text)}finally{tr.destroy()}
+ }catch{if(id!==seq)return;row[b]='—';notify('Chỉ hiện lời gốc. Chrome chưa có bộ dịch cho cặp này.')}
+ if(id!==seq)return
+ if(rows[0]===demo[0])rows=[]
+ rows.push(row);draw()
+}
+function listen(i){
+ end();let id=seq,R=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!R)return notify('Trình duyệt này chưa hỗ trợ mic. Hãy thử Chrome hoặc Gõ câu.')
+ selected=i
+ buttons[i+4].classList.add('live')
+ buttons[i+4].setAttribute('aria-pressed','true')
+ panels[i].firstChild.classList.add('live')
+ let pending=Promise.resolve()
+ function capture(){
+  if(id!==seq||document.hidden)return
+  let r=rec=new R()
+  r.lang=tags[pair[i]]
+  r.interimResults=true
+  r.continuous=true
+  let next=0
+  r.onstart=()=>{if(id===seq&&rec===r)mic.classList.add('live')}
+  let speechEnded=false
+  r.onspeechstart=()=>{if(id===seq&&rec===r){speechEnded=false;speaking(i)}}
+  r.onspeechend=()=>{if(id===seq&&rec===r){speechEnded=true;speaking(-1)}}
+  r.onresult=e=>{
+   if(id!==seq||rec!==r)return
+   for(let j=Math.max(next,e.resultIndex);j<e.results.length;j++){
+    const result=e.results[j],t=result[0].transcript.trim()
+    if(!t)continue
+    panels[i].lastChild.textContent=t
+    panels[1-i].lastChild.textContent='…'
+    if(!speechEnded)speaking(result.isFinal?-1:i)
+    if(result.isFinal){
+     next=j+1
+     pending=pending.then(()=>id===seq&&commit(i,t,id))
+    }
+   }
+  }
+  r.onerror=e=>{
+   if(id!==seq||rec!==r||e.error==='no-speech')return
+   end();draw();notify('Mic: '+e.error+'. Kiểm tra quyền mic trong Chrome.')
+  }
+  r.onend=()=>{
+   if(id!==seq||rec!==r)return
+   speaking(-1)
+   rec=null
+   mic.classList.remove('live')
+   restartTimer=setTimeout(capture,350)
+  }
+  try{r.start()}catch{end();notify('Không mở được mic.')}
+ }
+ capture()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)end()})
+window.addEventListener('pagehide',end)
+mic.onclick=()=>{end();dialog('Thử mic · Chọn người nói',pair.map((l,i)=>[flags[l]+' '+langs[l],()=>listen(i)]),'Chrome thử từng tiếng. Tự nhận diện hai tiếng dùng trong ứng dụng Android. Chrome có thể gửi âm thanh đến dịch vụ nhận giọng. Xin phép trước khi thu. Bộ lọc Android chỉ chạy trong APK.')}
+halt.onclick=()=>{end();draw();notify('Đã dừng')}
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(rows.map(r=>pair.map(i=>r[i]).join('\n')).join('\n\n'));notify('Đã sao chép')}catch{notify('Trình duyệt chưa cho phép sao chép')}}
+settings.onclick=()=>{end();dialog('Midnight · Bản thử trên web',[
+ ['Gõ câu',()=>{let text=prompt('Nhập '+langs[pair[1]]);if(text?.trim())commit(1,text,seq)}],
+ ['Xem lại hội thoại mẫu',()=>{rows=demo.slice();draw()}],['Xóa lịch sử',()=>{rows=[];draw()}]],'Chạm cờ một lần để nghe liên tục. Giữ cờ để đổi ngôn ngữ. Bấm Dừng để tắt mic. Kéo vạch giữa các câu để mở rộng lịch sử. Bản dịch có sẵn cho 6 câu mẫu. Câu khác cần bộ dịch có sẵn trong Chrome.')}
+draw()
+</script></html>

@@ -17,7 +17,16 @@ final class MidnightButton extends View {
         this.icon=icon;
         setContentDescription(label);
         setFocusable(true);
-        setOnClickListener(v->action.run());
+        setOnClickListener(v->{
+            if(icon==Icon.GUEST||icon==Icon.OWNER){
+                performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                animate().cancel();
+                setScaleX(.86f);
+                setScaleY(.86f);
+                animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+            }
+            action.run();
+        });
         for(int i=0;i<10;i++){
             double a=i*Math.PI/5-Math.PI/2;
             float radius=i%2==0?7.5f:2.865f;
@@ -29,8 +38,42 @@ final class MidnightButton extends View {
 
     void flag(int id){
         flag=id;
-        setContentDescription((icon==Icon.GUEST?"Khách, ":"Bạn, ")+LanguageCatalog.NAMES[id]);
+        setContentDescription((icon==Icon.GUEST?"Khách, ":"Bạn, ")+LanguageCatalog.NAMES[id]+". Chạm để nói, giữ để đổi ngôn ngữ");
         invalidate();
+    }
+
+    private final Paint ring=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix rotation=new Matrix();
+    private android.animation.ValueAnimator orbit;
+
+    void speaking(boolean active){
+        if(active==(orbit!=null))return;
+        if(!active){
+            orbit.cancel();
+            orbit=null;
+            invalidate();
+            return;
+        }
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setStrokeWidth(2.5f*getResources().getDisplayMetrics().density);
+        ring.setShader(new SweepGradient(getWidth()/2f,getHeight()/2f,
+                new int[]{0x4463ffc9,0xff4ddaff,0xff73ffd2,0xffffffff,0x4463ffc9},
+                new float[]{0,.58f,.84f,.98f,1}));
+        orbit=android.animation.ValueAnimator.ofFloat(0f,360f);
+        orbit.setDuration(1100);
+        orbit.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        orbit.setInterpolator(new android.view.animation.LinearInterpolator());
+        orbit.addUpdateListener(a->{
+            rotation.setRotate((float)a.getAnimatedValue(),getWidth()/2f,getHeight()/2f);
+            ring.getShader().setLocalMatrix(rotation);
+            invalidate();
+        });
+        orbit.start();
+    }
+
+    @Override protected void onDetachedFromWindow(){
+        speaking(false);
+        super.onDetachedFromWindow();
     }
 
     void listening(boolean value){listening=value;invalidate();}
@@ -38,7 +81,19 @@ final class MidnightButton extends View {
     @Override public CharSequence getAccessibilityClassName(){return "android.widget.Button";}
 
     @Override protected void onDraw(Canvas c){
+        if(isSelected()){
+            c.drawColor(0x2980ffd7);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xff80ffd7);
+            float density=getResources().getDisplayMetrics().density;
+            c.drawCircle(getWidth()-7*density,7*density,3*density,paint);
+            c.drawRect(0,getHeight()-3*getResources().getDisplayMetrics().density,getWidth(),getHeight(),paint);
+        }
         if(isPressed()||isFocused())c.drawColor(0x223bc9ff);
+        if(orbit!=null){
+            float inset=ring.getStrokeWidth()*1.25f;
+            c.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,4*inset,4*inset,ring);
+        }
         c.translate(getWidth()/2f,getHeight()/2f);
         float scale=Math.min(getWidth()/60f,getHeight()/44f);
         c.scale(scale,scale);

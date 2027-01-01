@@ -200,4 +200,38 @@ public class ConversationTest {
         pair.restore(1,2,false);
         assertEquals(2,pair.spoken("15","vi-VN",2));
     }
+
+    private double retainedEnergy(double hz){
+        LowCut filter=new LowCut();
+        short[] frame=new short[320];
+        byte[] bytes=new byte[640];
+        double before=0,after=0;
+        for(int i=0;i<50;i++){
+            for(int j=0;j<320;j++)
+                frame[j]=(short)(10000*Math.sin(2*Math.PI*hz*(320*i+j)/16000));
+            filter.process(frame,320,bytes);
+            for(int j=0;j<320;j++){
+                int y=(short)((bytes[j*2]&255)|(bytes[j*2+1]<<8));
+                before+=frame[j]*frame[j];
+                after+=y*y;
+            }
+        }
+        return after/before;
+    }
+
+    @Test public void lowFrequencyRumbleIsReduced(){
+        assertTrue(retainedEnergy(20)<0.08);
+    }
+
+    @Test public void speechBandToneIsPreserved(){
+        assertTrue(retainedEnergy(1000)>0.94);
+    }
+
+    @Test public void partialFrameDoesNotLeakOldSamples(){
+        byte[] out=new byte[4];
+        new LowCut().process(new short[]{1000,32767},1,out);
+        assertEquals(970,(out[0]&255)|(out[1]<<8));
+        assertEquals(0,out[2]);
+        assertEquals(0,out[3]);
+    }
 }

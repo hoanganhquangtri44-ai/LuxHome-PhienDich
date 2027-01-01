@@ -9,8 +9,7 @@ public final class TranslationEngine implements AutoCloseable {
  private Translator client;
  private Task<Void> ready;
  private String pair="";
- public synchronized Task<String> translate(String text,String source,String target){
-  if(source.equals(target))return Tasks.forResult(text);
+ public synchronized Task<Void> prepare(String source,String target){
   String key=source+":"+target;
   if(!key.equals(pair)||client==null){
    close();
@@ -20,7 +19,13 @@ public final class TranslationEngine implements AutoCloseable {
   final Translator selected=client;
   if(ready==null||(ready.isComplete()&&!ready.isSuccessful()))
    ready=selected.downloadModelIfNeeded(new DownloadConditions.Builder().build());
-  return ready.onSuccessTask(v->{
+  return ready;
+ }
+ public synchronized Task<String> translate(String text,String source,String target){
+  if(source.equals(target))return Tasks.forResult(text);
+  Task<Void> prepared=prepare(source,target);
+  final Translator selected=client;
+  return prepared.onSuccessTask(v->{
    synchronized(this){
     if(client!=selected)return Tasks.forException(new IllegalStateException("Language changed"));
     return selected.translate(text);

@@ -8,8 +8,8 @@ android {
         applicationId 'com.luxhome.phiendich.v4'
         minSdk 23
         targetSdk 35
-        versionCode 48
-        versionName '4.0.8-dev'
+        versionCode 50
+        versionName '4.1.0'
     }
     sourceSets.main.java.srcDirs = ['v4']
     compileOptions {

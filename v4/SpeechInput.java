@@ -9,21 +9,32 @@ import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 public final class SpeechInput implements AutoCloseable {
- public interface Callback {void partial(String text,String tag);void result(ArrayList<String> choices,String language);void error(int code);}
+ public interface Callback {void voice(boolean active,String tag);void partial(String text,String tag);void result(ArrayList<String> choices,String language);void error(int code);}
  private final SpeechRecognizer recognizer;
  private String detected;
  private int confidence;
  private boolean enabled;
- public SpeechInput(Context context,Callback callback){
-  recognizer=SpeechRecognizer.createSpeechRecognizer(context);
+ private FilteredMic mic;
+ private long session;
+ private final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
+ private void endCapture(){
+  ++session;
+  main.removeCallbacksAndMessages(null);
+  if(mic!=null){mic.close();mic=null;}
+ }
+ public static boolean localAvailable(Context context){
+  return Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context);
+ }
+ public SpeechInput(SpeechRecognizer service,Callback callback){
+  recognizer=service;
   recognizer.setRecognitionListener(new RecognitionListener(){
    public void onReadyForSpeech(Bundle b){}
-   public void onBeginningOfSpeech(){}
+   public void onBeginningOfSpeech(){if(enabled)callback.voice(true,detected);}
    public void onRmsChanged(float rms){}
    public void onBufferReceived(byte[] b){}
-   public void onEndOfSpeech(){}
-   public void onError(int e){if(enabled){enabled=false;callback.error(e);}}
-   public void onResults(Bundle b){if(!enabled)return;enabled=false;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())callback.result(a,detected);else callback.error(SpeechRecognizer.ERROR_NO_MATCH);}
+   public void onEndOfSpeech(){if(enabled)callback.voice(false,detected);}
+   public void onError(int e){if(enabled){enabled=false;endCapture();callback.error(e);}}
+   public void onResults(Bundle b){if(!enabled)return;enabled=false;endCapture();ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())callback.result(a,detected);else callback.error(SpeechRecognizer.ERROR_NO_MATCH);}
    public void onPartialResults(Bundle b){if(!enabled)return;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())callback.partial(a.get(0),detected);}
    public void onEvent(int e,Bundle b){}
    public void onLanguageDetection(Bundle b){
@@ -40,7 +51,7 @@ public final class SpeechInput implements AutoCloseable {
    }
   });
  }
- public void start(String primary,String secondary,boolean automatic){
+ public void start(String primary,String secondary,boolean automatic,boolean filtered,Runnable fallback){
   detected=null;
   confidence=0;
   Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -60,8 +71,26 @@ public final class SpeechInput implements AutoCloseable {
    i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_BALANCED);
    i.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,new ArrayList<>(Arrays.asList(primary,secondary)));
   }
-  enabled=true;recognizer.startListening(i);
+  if(filtered && Build.VERSION.SDK_INT>=33){
+   long id=++session;
+   Runnable failure=()->{if(session==id)fallback.run();};
+   try{
+    mic=new FilteredMic(i,()->main.post(failure));
+    main.postDelayed(failure,30000);
+   }catch(java.io.IOException|RuntimeException e){
+    endCapture();
+    fallback.run();
+    return;
+   }
+  }
+  enabled=true;
+  try{recognizer.startListening(i);}
+  catch(RuntimeException e){
+   enabled=false;
+   endCapture();
+   if(filtered)fallback.run();else throw e;
+  }
  }
- public void cancel(){enabled=false;recognizer.cancel();}
+ public void cancel(){enabled=false;endCapture();recognizer.cancel();}
  public void close(){cancel();recognizer.destroy();}
 }
