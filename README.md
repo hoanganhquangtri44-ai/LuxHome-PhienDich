@@ -50,3 +50,7 @@ Trong môi trường ồn, có thể bật Mic chỉ nghe tiếng Việt. Tắt 
 ## 4.0.7 — Hiển thị câu gốc
 
 Tên ngôn ngữ đang nhận lời hiện màu xanh sáng. Câu gốc hiện ngay khi nhận kết quả, bản dịch vẫn có hiệu ứng đánh máy.
+
+## 4.0.8 — Lịch sử
+
+Chạm tay kéo giữa lịch sử và câu mới để mở nửa vùng hoặc thu về hai dòng. Kéo về phía người đọc để mở rộng đến 75% phần nội dung. Hai bên điều chỉnh và cuộn riêng. Cỡ chữ lịch sử tăng từ 14 lên 17 sp.

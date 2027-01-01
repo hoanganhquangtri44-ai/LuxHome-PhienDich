@@ -16,6 +16,11 @@ final class ConversationPanel extends LinearLayout {
     private final TextView language, past, current;
     private final ScrollView history, latest;
     private ValueAnimator typing;
+    private int level;
+    private float down;
+    private int initial;
+    private boolean dragging;
+    private final FrameLayout handle;
     private String last="";
 
     ConversationPanel(Context context,boolean upper){
@@ -34,18 +39,53 @@ final class ConversationPanel extends LinearLayout {
         language.setIncludeFontPadding(false);
         addView(language,new LayoutParams(-1,-2));
         past=new TextView(context);
-        past.setTextSize(14);
+        past.setTextSize(17);
         past.setTextColor(0xffc1cedb);
         past.setIncludeFontPadding(false);
         past.setLineSpacing(dp(3),1);
         history=new ScrollView(context);
         history.addView(past);
         addView(history,new LayoutParams(-1,2*past.getLineHeight()));
+        handle=new FrameLayout(context);
         View rule=new View(context);
         rule.setBackgroundColor(0x28ffffff);
-        LayoutParams line=new LayoutParams(-1,dp(1));
-        line.setMargins(0,dp(6),0,dp(4));
-        addView(rule,line);
+        handle.addView(rule,new FrameLayout.LayoutParams(-1,dp(1),Gravity.CENTER));
+        View grip=new View(context);
+        GradientDrawable pill=new GradientDrawable();
+        pill.setColor(0xff98afc4);
+        pill.setCornerRadius(dp(3));
+        grip.setBackground(pill);
+        handle.addView(grip,new FrameLayout.LayoutParams(dp(48),dp(5),Gravity.CENTER));
+        addView(handle,new LayoutParams(-1,dp(32)));
+        handle.setContentDescription("Mở rộng hoặc thu gọn lịch sử");
+        handle.setFocusable(true);
+        handle.setOnClickListener(v->snap(level==0?1:0));
+        int slop=ViewConfiguration.get(context).getScaledTouchSlop();
+        handle.setOnTouchListener((v,event)->{
+            float y=event.getRawY()*(upper?-1:1);
+            int delta=Math.round(y-down);
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    down=y;
+                    initial=history.getHeight();
+                    dragging=false;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if(Math.abs(delta)>slop)dragging=true;
+                    if(dragging)resize(initial+delta);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if(!dragging)v.performClick();
+                    else{
+                        int target=initial+delta;
+                        snap(target<(heightFor(0)+heightFor(1))/2?0:
+                            target<(heightFor(1)+heightFor(2))/2?1:2);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:snap(level);return true;
+                default:return true;
+            }
+        });
         latest=new ScrollView(context);
         latest.setFillViewport(true);
         current=new TextView(context);
@@ -58,6 +98,44 @@ final class ConversationPanel extends LinearLayout {
         addView(latest,new LayoutParams(-1,0,1));
     }
 
+    private int heightFor(int mode){
+        int space=Math.max(0,getHeight()-getPaddingTop()-getPaddingBottom()
+                -language.getHeight()-handle.getHeight());
+        int minimum=Math.min(space/2,2*past.getLineHeight());
+        return mode==0?minimum:mode==1?space/2:space*3/4;
+    }
+
+    private void resize(int pixels){
+        int height=Math.max(heightFor(0),Math.min(heightFor(2),pixels));
+        ViewGroup.LayoutParams params=history.getLayoutParams();
+        if(params.height==height)return;
+        boolean follow=!history.canScrollVertically(1);
+        params.height=height;
+        history.setLayoutParams(params);
+        if(follow)followLatest();
+    }
+
+    private void snap(int mode){
+        level=mode;
+        resize(heightFor(mode));
+        if(mode==0)followLatest();
+    }
+
+    private void followLatest(){
+        history.addOnLayoutChangeListener(new OnLayoutChangeListener(){
+            public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
+                v.removeOnLayoutChangeListener(this);
+                history.scrollTo(0,past.getHeight());
+            }
+        });
+        history.requestLayout();
+    }
+
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+        super.onSizeChanged(w,h,oldW,oldH);
+        post(()->snap(level));
+    }
+
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 
     void language(String name){language.setText(name);}
@@ -68,8 +146,9 @@ final class ConversationPanel extends LinearLayout {
 
     void display(String prior,String value,boolean animate){
         if(!past.getText().toString().equals(prior)){
+            boolean follow=!history.canScrollVertically(1)||!prior.startsWith(past.getText().toString());
             past.setText(prior);
-            history.post(()->history.scrollTo(0,past.getHeight()));
+            if(follow)followLatest();
         }
         write(value,animate);
     }
