@@ -1,0 +1,82 @@
+package com.luxhome.phiendich;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class ConversationTest {
+    private final ConversationState state = new ConversationState();
+    private final ConversationState.Turn sample = new ConversationState.Turn(
+        "Căn ni giá mười lăm triệu một tháng.", "15 million a month", "vi", "en");
+
+    @Test public void playbackBlocksMicAndPreservesOriginal() {
+        state.start();
+        long id = state.beginTranslation();
+        assertFalse(state.acceptsMicrophone());
+        assertEquals(-1,state.beginTranslation());
+        assertTrue(state.translated(id,sample));
+        assertFalse(state.acceptsMicrophone());
+        assertFalse(state.translated(id,sample));
+        assertEquals(sample.source,state.history().get(0).source);
+        assertTrue(state.resume(id));
+        assertTrue(state.acceptsMicrophone());
+    }
+
+    @Test public void staleCallbackCannotRestartMicrophone() {
+        state.start();
+        long id = state.beginTranslation();
+        state.stop();
+        assertFalse(state.resume(id));
+        state.start();
+        long next = state.beginTranslation();
+        assertFalse(state.translated(id,sample));
+        assertTrue(state.translated(next,sample));
+        state.stop();
+        state.clear();
+        assertFalse(state.resume(next));
+        assertFalse(state.acceptsMicrophone());
+        assertTrue(state.history().isEmpty());
+    }
+
+    @Test public void languageTagsMatchModelCodes() {
+        assertEquals(7,LanguageCatalog.CODES.length);
+        for (int i=0;i<7;i++)
+            assertEquals(LanguageCatalog.CODES[i],
+                java.util.Locale.forLanguageTag(LanguageCatalog.TAGS[i]).getLanguage());
+    }
+
+    @Test public void resumeRequiresCompletedTranslationAndOnlyRunsOnce() {
+        state.start();
+        long token = state.beginTranslation();
+        assertTrue(state.translating(token));
+        assertFalse(state.resume(token));
+        assertFalse(state.acceptsMicrophone());
+        assertTrue(state.translated(token,sample));
+        assertFalse(state.translating(token));
+        assertTrue(state.resume(token));
+        assertFalse(state.resume(token));
+    }
+
+    @Test public void reviewRetainsDialectAndAmounts() {
+        String edited = "Căn này giá mười lăm triệu một tháng.";
+        state.start();
+        assertTrue(state.review());
+        assertFalse(state.acceptsMicrophone());
+        assertFalse(state.review());
+        long token = state.beginTranslation();
+        assertTrue(state.translated(token,new ConversationState.Turn(
+                sample.source,edited,sample.target,"vi","en")));
+        assertEquals(sample.source,state.history().get(0).original);
+        assertEquals(edited,state.history().get(0).source);
+    }
+
+    @Test public void stoppedPlaybackCannotResumeAfterSpeakerSwitch() {
+        state.start();
+        long token = state.beginTranslation();
+        assertTrue(state.translated(token,sample));
+        state.stop();
+        state.start();
+        long second = state.beginTranslation();
+        assertFalse(state.resume(token));
+        assertTrue(state.translating(second));
+    }
+}
