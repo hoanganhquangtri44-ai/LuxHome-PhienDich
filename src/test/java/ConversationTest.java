@@ -79,4 +79,45 @@ public class ConversationTest {
         assertFalse(state.resume(token));
         assertTrue(state.translating(second));
     }
+
+    @Test public void typingNeverOpensMicrophone(){
+        assertTrue(state.beginTyping());
+        assertFalse(state.acceptsMicrophone());
+        long token=state.beginTranslation();
+        assertTrue(state.translated(token,sample));
+        state.stop();
+        assertFalse(state.resume(token));
+        assertFalse(state.acceptsMicrophone());
+    }
+
+    @Test public void clearingStopsPendingTranslation(){
+        state.start();
+        long token=state.beginTranslation();
+        state.clear();
+        assertFalse(state.translated(token,sample));
+        assertFalse(state.acceptsMicrophone());
+        assertTrue(state.history().isEmpty());
+    }
+
+    @Test public void dialectHintsMatchWordsOnly(){
+        String hints=ReviewHints.forVietnamese("Nhà NI ở mô?");
+        assertTrue(hints.contains("ni ≈ này"));
+        assertTrue(hints.contains("mô ≈ ở đâu"));
+        assertEquals("",ReviewHints.forVietnamese("Chính chủ, diện tích 69 mét vuông"));
+        assertEquals("",ReviewHints.forVietnamese("Ninh Bình, chung cư 15 triệu"));
+    }
+
+    @Test public void repeatedSessionsIgnorePreviousPlayback(){
+        long previous=-1;
+        for(int i=0;i<100;i++){
+            state.start();
+            long id=state.beginTranslation();
+            assertTrue(state.translated(id,sample));
+            assertFalse(state.resume(previous));
+            assertFalse(state.acceptsMicrophone());
+            assertTrue(state.resume(id));
+            previous=id;
+        }
+        assertEquals(100,state.history().size());
+    }
 }

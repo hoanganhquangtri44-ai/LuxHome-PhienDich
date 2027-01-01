@@ -14,6 +14,12 @@ public final class ConversationState {
  private long generation=0;
  public synchronized long start(){phase=Phase.LISTENING;return ++generation;}
  public synchronized void stop(){phase=Phase.STOPPED;++generation;}
+ public synchronized boolean beginTyping(){
+  if(phase!=Phase.STOPPED)return false;
+  ++generation;
+  phase=Phase.REVIEWING;
+  return true;
+ }
  public synchronized boolean review(){if(phase!=Phase.LISTENING)return false;phase=Phase.REVIEWING;return true;}
  public synchronized long beginTranslation(){if(phase!=Phase.LISTENING&&phase!=Phase.REVIEWING)return -1;phase=Phase.TRANSLATING;return ++generation;}
  public synchronized boolean translated(long token,Turn turn){if(token!=generation||phase!=Phase.TRANSLATING)return false;history.add(turn);phase=Phase.SPEAKING;return true;}
@@ -22,5 +28,5 @@ public final class ConversationState {
  public synchronized boolean acceptsMicrophone(){return phase==Phase.LISTENING;}
  public synchronized Phase phase(){return phase;}
  public synchronized List<Turn> history(){return Collections.unmodifiableList(new ArrayList<>(history));}
- public synchronized void clear(){history.clear();++generation;if(phase!=Phase.STOPPED)phase=Phase.LISTENING;}
+ public synchronized void clear(){history.clear();stop();}
 }

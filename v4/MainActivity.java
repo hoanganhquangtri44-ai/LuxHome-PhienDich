@@ -17,7 +17,11 @@ import java.util.Locale;
 import static com.luxhome.phiendich.LanguageCatalog.*;
 
 public class MainActivity extends Activity {
-    private final ConversationState state = new ConversationState();
+    private ConversationState state;
+
+    @Override public Object onRetainNonConfigurationInstance(){
+        return state;
+    }
     private final TranslationEngine engine = new TranslationEngine();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SpeechInput input;
@@ -76,6 +80,9 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        state=(ConversationState)getLastNonConfigurationInstance();
+        if(state==null)state=new ConversationState();
+        if(saved!=null)language=saved.getInt("guest",1);
         output = new SpeechOutput(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -92,6 +99,7 @@ public class MainActivity extends Activity {
         String[] labels = new String[NAMES.length-1];
         for(int i=1;i<NAMES.length;i++) labels[i-1]=FLAGS[i]+" "+NAMES[i];
         guest.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
+        guest.setSelection(language-1);
         options.addView(guest,new LinearLayout.LayoutParams(0,-2,1));
         auto = new CheckBox(this);
         auto.setText("Tự nhận diện");
@@ -108,6 +116,11 @@ public class MainActivity extends Activity {
         review.setText("Duyệt câu");
         review.setTextSize(13);
         tools.addView(review);
+        if(saved!=null){
+            review.setChecked(saved.getBoolean("review"));
+            auto.setChecked(saved.getBoolean("auto"));
+        }
+        button(tools,"Gõ câu",this::typeText);
         button(tools,"Sao chép",()-> {
             StringBuilder s = new StringBuilder();
             for(ConversationState.Turn t:state.history())
@@ -115,11 +128,14 @@ public class MainActivity extends Activity {
             if(s.length()>0) getSystemService(ClipboardManager.class)
                     .setPrimaryClip(ClipData.newPlainText("LuxHome",s.toString()));
         });
-        button(tools,"Xóa lịch sử",()-> {
+        button(tools,"Xóa",()->new AlertDialog.Builder(this)
+                .setTitle("Xóa toàn bộ hội thoại?")
+                .setNegativeButton("Hủy",null)
+                .setPositiveButton("Xóa",(dialog,which)-> {
             stop("Đã xóa");
             state.clear();
             render();
-        });
+        }).show());
         status = new TextView(this);
         status.setMaxLines(2);
         status.setPadding(dp(10),dp(4),dp(10),dp(4));
@@ -178,7 +194,7 @@ public class MainActivity extends Activity {
             return;
         }
         if(!SpeechRecognizer.isRecognitionAvailable(this)){
-            stop("Thiết bị chưa có dịch vụ nhận dạng giọng nói");
+            stop("Không có dịch vụ giọng nói. Chọn Gõ câu để dịch.");
             return;
         }
         guest.setEnabled(false);
@@ -218,7 +234,43 @@ public class MainActivity extends Activity {
         if(!active)return;
         state.start();
         status.setText("Đang nghe • "+NAMES[primary]);
-        input.start(TAGS[primary],TAGS[primary==0?language:0],auto.isChecked());
+        try {
+            input.start(TAGS[primary],TAGS[primary==0?language:0],auto.isChecked());
+        } catch(SecurityException e){
+            stop("Không truy cập được mic. Kiểm tra quyền hoặc chọn Gõ câu.");
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putInt("guest",language);
+        out.putBoolean("review",review.isChecked());
+        out.putBoolean("auto",auto.isChecked());
+        super.onSaveInstanceState(out);
+    }
+
+    private void typeText(){
+        stop("Chế độ nhập chữ • Mic đã tắt");
+        if(!state.beginTyping())return;
+        EditText edit=new EditText(this);
+        edit.setHint("Nhập câu cần dịch");
+        edit.setMinLines(2);
+        edit.setMaxLines(5);
+        confirmation=new AlertDialog.Builder(this)
+                .setTitle("Chọn ngôn ngữ của câu bạn nhập")
+                .setView(edit)
+                .setPositiveButton(NAMES[0],(d,w)->typed(edit,0))
+                .setNegativeButton(NAMES[language],(d,w)->typed(edit,language))
+                .setNeutralButton("Hủy",(d,w)->stop("Đã dừng"))
+                .setOnCancelListener(d->stop("Đã dừng"))
+                .show();
+    }
+
+    private void typed(EditText edit,int src){
+        String text=edit.getText().toString();
+        if(text.trim().isEmpty()){stop("Chưa nhập câu");return;}
+        guest.setEnabled(false);
+        auto.setEnabled(false);
+        translate(text,text,src);
     }
 
     private void confirm(String original,int src){
@@ -230,7 +282,8 @@ public class MainActivity extends Activity {
         edit.setSelection(original.length());
         confirmation=new AlertDialog.Builder(this)
                 .setTitle("Kiểm tra câu • "+NAMES[src])
-                .setMessage("Đối chiếu tên, số tiền và diện tích. Câu gốc sẽ được giữ lại nếu bạn sửa.")
+                .setMessage("Đối chiếu tên, số tiền và diện tích. Câu gốc sẽ được giữ lại nếu bạn sửa."
+                        +(src==0?ReviewHints.forVietnamese(original):""))
                 .setView(edit)
                 .setPositiveButton("Dịch",(dialog,which)->translate(original,edit.getText().toString(),src))
                 .setNegativeButton("Nói lại",(dialog,which)->listen())
@@ -256,6 +309,7 @@ public class MainActivity extends Activity {
             render();
             status.setText("Đang đọc • "+NAMES[dst]);
             if(!output.speak(result,TAGS[dst],1f,()->{
+                if(!active){stop("Đã dịch • Mic đã tắt");return;}
                 if(state.resume(token)){
                     mine.setEnabled(true);
                     theirs.setEnabled(true);
