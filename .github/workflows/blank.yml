@@ -1,56 +1,43 @@
 name: Build Android APK
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout source code
-        uses: actions/checkout@v5
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Check Android SDK
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Prepare existing PWA
         run: |
-          echo "$ANDROID_HOME"
-          ls "$ANDROID_HOME"
-          sdkmanager --version
-
-      - name: Accept Android licenses
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Grant Gradle permission
-        run: chmod +x gradlew
-
+          mkdir www
+          unzip Phien_Dich_V3_6_Android_PWA.zip -d www
+          test -f www/index.html
+          npm init -y
+          npm install --save-exact @capacitor/core@7.4.3 @capacitor/cli@7.4.3 @capacitor/android@7.4.3
+          printf '%s\n' '{"appId":"com.luxhome.phiendich","appName":"LuxHome Phien Dich","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
       - name: Build APK
-        run: ./gradlew assembleDebug --stacktrace
-
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
       - name: Prepare APK
         run: |
-          mkdir -p output
-          cp app/build/outputs/apk/debug/app-debug.apk output/PhienDich.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          mkdir output
+          cp android/app/build/outputs/apk/debug/app-debug.apk output/PhienDich.apk
+      - uses: actions/upload-artifact@v4
         with:
           name: PhienDich-Android
           path: output/PhienDich.apk
