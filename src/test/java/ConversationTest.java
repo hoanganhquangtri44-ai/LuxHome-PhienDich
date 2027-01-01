@@ -8,7 +8,7 @@ public class ConversationTest {
     private final ConversationState.Turn sample = new ConversationState.Turn(
         "Căn ni giá mười lăm triệu một tháng.", "15 million a month", "vi", "en");
 
-    @Test public void playbackBlocksMicAndPreservesOriginal() {
+    @Test public void displayPreservesOriginal() {
         state.start();
         long id = state.beginTranslation();
         assertFalse(state.acceptsMicrophone());
@@ -69,7 +69,7 @@ public class ConversationTest {
         assertEquals(edited,state.history().get(0).source);
     }
 
-    @Test public void stoppedPlaybackCannotResumeAfterSpeakerSwitch() {
+    @Test public void stoppedResultCannotResumeAfterSpeakerSwitch() {
         state.start();
         long token = state.beginTranslation();
         assertTrue(state.translated(token,sample));
@@ -107,7 +107,7 @@ public class ConversationTest {
         assertEquals("",ReviewHints.forVietnamese("Ninh Bình, chung cư 15 triệu"));
     }
 
-    @Test public void repeatedSessionsIgnorePreviousPlayback(){
+    @Test public void repeatedSessionsIgnorePreviousResult(){
         long previous=-1;
         for(int i=0;i<100;i++){
             state.start();

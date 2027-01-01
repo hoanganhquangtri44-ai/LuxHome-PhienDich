@@ -1,5 +1,9 @@
 # LuxHome Phiên Dịch V4
 
+## 4.0.5 — Chỉ hiển thị chữ
+
+Không bao giờ đọc thành tiếng. Mic nhận lời nói, phía đối diện hiện bản dịch bằng chữ. Ứng dụng nghe lượt tiếp theo ngay khi có bản dịch cuối, không đợi phát âm thanh. Gõ câu cũng chỉ xuất chữ và giữ mic tắt.
+
 Bản thử nghiệm Android độc lập. Mã gói com.luxhome.phiendich.v4 cho phép giữ bản 3.6 trên máy. Tệp ZIP và quy trình blank.yml vẫn dành cho 3.6.
 
 ## Midnight 4.0.3 — bố cục đã chốt
@@ -24,14 +28,13 @@ APK thử nghiệm nằm tại build/outputs/apk/debug/. Trên GitHub Actions ch
 
 Bật **Duyệt câu** để xác nhận hoặc sửa lời nhận dạng trước khi dịch. Chọn **Nói lại** để bỏ câu vừa nhận. Câu đã sửa và bản gốc đều xuất hiện trong lịch sử và bản sao chép. Tính năng này hỗ trợ kiểm tra lời nói địa phương, chưa có mô hình riêng cho giọng Quảng Trị.
 
-Máy chờ 500 mili giây sau tín hiệu đọc xong trước khi nghe tiếp. Nếu hệ thống báo lỗi đọc hoặc quá thời gian, ứng dụng dừng để người dùng chọn lại bên nói. Thử trên máy thật với loa lớn, ngắt đọc, bấm Dừng trong lúc dịch, đổi bên nói và chuyển ứng dụng khi đang duyệt câu.
 
 ## 4.0.2-dev
 
-Chọn **Gõ câu**, nhập nội dung rồi chọn ngôn ngữ của câu vừa gõ. Ứng dụng dịch và đọc mà không mở mic. Nếu đang nghe, chuyển sang gõ sẽ dừng lượt hiện tại.
+Chọn **Gõ câu**, nhập nội dung rồi chọn ngôn ngữ của câu vừa gõ. Ứng dụng dịch và hiển thị chữ mà không mở mic. Nếu đang nghe, chuyển sang gõ sẽ dừng lượt hiện tại.
 
 **Duyệt câu** hiển thị gợi ý từ địa phương cho tiếng Việt. Gợi ý dựa trên từ đơn, có thể không phù hợp ngữ cảnh, không tự sửa nội dung và không thay đổi mô hình nhận giọng. Xoay máy giữ các lượt đã dịch trong bộ nhớ và dừng mic. Xóa lịch sử cần xác nhận.
 
 ## 4.0.4 — Dịch tạm trong khi nói
 
-Khi dịch vụ nhận giọng gửi kết quả từng phần, hai màn hình hiện bản tạm có dấu …, ưu tiên câu mới nhất. Chỉ câu cuối mới được lưu và đọc. Bật Duyệt câu sẽ ngừng dịch tạm cho đến khi bạn xác nhận. Hiệu ứng đánh máy tối đa 170 ms mỗi lần cập nhật, độc lập với thời gian nhận giọng và dịch. Chưa đo độ trễ đầu cuối trên thiết bị.
+Khi dịch vụ nhận giọng gửi kết quả từng phần, hai màn hình hiện bản tạm có dấu …, ưu tiên câu mới nhất. Chỉ câu cuối mới được lưu. Bật Duyệt câu sẽ ngừng dịch tạm cho đến khi bạn xác nhận. Hiệu ứng đánh máy tối đa 170 ms mỗi lần cập nhật, độc lập với thời gian nhận giọng và dịch. Chưa đo độ trễ đầu cuối trên thiết bị.

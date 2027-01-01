@@ -20,7 +20,6 @@ public class MainActivity extends Activity {
     private final TranslationEngine engine = new TranslationEngine();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SpeechInput input;
-    private SpeechOutput output;
     private AlertDialog confirmation;
     private final LanguagePair pair=new LanguagePair();
     private SharedPreferences prefs;
@@ -38,7 +37,6 @@ public class MainActivity extends Activity {
         pair.select(false,prefs.getInt("owner",2));
         automatic=prefs.getBoolean("auto",true);
         review=prefs.getBoolean("review",false);
-        output=new SpeechOutput(this);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xff192b3c);
@@ -282,15 +280,13 @@ public class MainActivity extends Activity {
                 return;
             }
             if(!state.translated(token,new ConversationState.Turn(original,text,result,CODES[src],CODES[dst])))return;
+            if(!active){
+                state.stop();
+            }else if(state.resume(token)){
+                if(automatic)primary=dst;
+                listen();
+            }
             render(true);
-
-            if(!output.speak(result,TAGS[dst],1f,()->{
-                if(!active){stop("Đã dịch • Mic đã tắt");return;}
-                if(state.resume(token)){
-                    if(automatic)primary=dst;
-                    listen();
-                }
-            },()->stop("Giọng đọc bị gián đoạn. Chọn người nói để tiếp tục.")))stop("Đã dịch. Kiểm tra giọng đọc "+NAMES[dst]+" trên máy.");
         });
     }
 
@@ -301,7 +297,6 @@ public class MainActivity extends Activity {
         state.stop();
         handler.removeCallbacksAndMessages(null);
         if(input!=null){input.close();input=null;}
-        output.stop();
         mic.listening(false);
         render(false);
         notice(message);
@@ -314,7 +309,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy(){
         engine.close();
-        output.close();
         super.onDestroy();
     }
 }

@@ -3,7 +3,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 public final class ConversationState {
- public enum Phase { STOPPED, LISTENING, REVIEWING, TRANSLATING, SPEAKING }
+ public enum Phase { STOPPED, LISTENING, REVIEWING, TRANSLATING, DISPLAYED }
  public static final class Turn {
   public final String original,source,target,sourceLanguage,targetLanguage;
   public Turn(String s,String t,String sl,String tl){this(s,s,t,sl,tl);}
@@ -22,9 +22,9 @@ public final class ConversationState {
  }
  public synchronized boolean review(){if(phase!=Phase.LISTENING)return false;phase=Phase.REVIEWING;return true;}
  public synchronized long beginTranslation(){if(phase!=Phase.LISTENING&&phase!=Phase.REVIEWING)return -1;phase=Phase.TRANSLATING;return ++generation;}
- public synchronized boolean translated(long token,Turn turn){if(token!=generation||phase!=Phase.TRANSLATING)return false;history.add(turn);phase=Phase.SPEAKING;return true;}
+ public synchronized boolean translated(long token,Turn turn){if(token!=generation||phase!=Phase.TRANSLATING)return false;history.add(turn);phase=Phase.DISPLAYED;return true;}
  public synchronized boolean translating(long token){return token==generation&&phase==Phase.TRANSLATING;}
- public synchronized boolean resume(long token){if(token!=generation||phase!=Phase.SPEAKING)return false;phase=Phase.LISTENING;return true;}
+ public synchronized boolean resume(long token){if(token!=generation||phase!=Phase.DISPLAYED)return false;phase=Phase.LISTENING;return true;}
  public synchronized boolean acceptsMicrophone(){return phase==Phase.LISTENING;}
  public synchronized Phase phase(){return phase;}
  public synchronized List<Turn> history(){return Collections.unmodifiableList(new ArrayList<>(history));}
