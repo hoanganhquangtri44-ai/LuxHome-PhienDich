@@ -171,4 +171,33 @@ public class ConversationTest {
         assertFalse(q.finish(next));
         assertNull(q.take());
     }
+
+    @Test public void migrateOrderOnlyOnce(){
+        LanguagePair pair=new LanguagePair();
+        pair.restore(0,1,true);
+        assertEquals(0,pair.owner);
+        pair.restore(pair.guest,pair.owner,false);
+        assertEquals(0,pair.owner);
+        assertEquals(1,pair.guest);
+    }
+
+    @Test public void consecutiveVietnameseDoesNotForceRussian(){
+        LanguagePair pair=new LanguagePair();
+        pair.restore(1,0,false);
+        for(String text:new String[]{"Căn ni giá bao nhiêu?","Tiền cọc hai tháng","Diện tích 69 mét vuông"}){
+            assertEquals(0,pair.spoken(text,"ru-RU",pair.preferred()));
+        }
+        assertEquals(1,pair.spoken("Сколько стоит квартира?",null,pair.preferred()));
+        assertEquals(0,pair.preferred());
+    }
+
+    @Test public void recognizerStaysWithinSelectedPair(){
+        LanguagePair pair=new LanguagePair();
+        pair.restore(0,2,false);
+        assertEquals(0,pair.preferred());
+        assertEquals(2,pair.spoken("How much is it?","en-GB",0));
+        assertEquals(0,pair.spoken("Nhà ni ở mô?","en-GB",2));
+        pair.restore(1,2,false);
+        assertEquals(2,pair.spoken("15","vi-VN",2));
+    }
 }

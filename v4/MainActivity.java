@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private AlertDialog confirmation;
     private final LanguagePair pair=new LanguagePair();
     private SharedPreferences prefs;
-    private boolean active,automatic,review;
+    private boolean active,automatic,review,lockVietnamese;
     private int primary;
     private MidnightButton guestFlag,ownerFlag,mic;
     private ConversationPanel top,bottom;
@@ -33,8 +33,10 @@ public class MainActivity extends Activity {
         state=(ConversationState)getLastNonConfigurationInstance();
         if(state==null)state=new ConversationState();
         prefs=getSharedPreferences("midnight",MODE_PRIVATE);
-        pair.select(true,prefs.getInt("guest",1));
-        pair.select(false,prefs.getInt("owner",2));
+        pair.restore(prefs.getInt("guest",1),prefs.getInt("owner",2),
+                !prefs.getBoolean("order406",false));
+        savePair();
+        lockVietnamese=prefs.getBoolean("lockVi",false);
         automatic=prefs.getBoolean("auto",true);
         review=prefs.getBoolean("review",false);
         LinearLayout root=new LinearLayout(this);
@@ -75,15 +77,24 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(upper?"Ngôn ngữ của khách":"Ngôn ngữ của bạn")
             .setItems(names,(d,i)->{
                 pair.select(upper,LanguagePair.SUPPORTED[i]);
-                prefs.edit().putInt("guest",pair.guest).putInt("owner",pair.owner).apply();
+                savePair();
                 render(false);
             }).show();
     }
 
+    private void savePair(){
+        prefs.edit().putInt("guest",pair.guest).putInt("owner",pair.owner)
+                .putBoolean("order406",true).apply();
+    }
+
+    private boolean locked(){return lockVietnamese && pair.preferred()==0;}
+    private boolean bilingual(){return automatic && !locked();}
+
     private void settings(){
         stop("");
-        String[] items={(automatic?"✓ ":"")+"Tự nhận diện hai ngôn ngữ",
-                (review?"✓ ":"")+"Duyệt câu","Gõ câu","Xóa lịch sử"};
+        String[] items={(bilingual()?"✓ ":"")+"Tự nhận diện hai ngôn ngữ",
+                (review?"✓ ":"")+"Duyệt câu","Gõ câu","Xóa lịch sử",
+                "Đổi chỗ hai ngôn ngữ",(locked()?"✓ ":"")+"Mic chỉ nghe tiếng Việt"};
         new AlertDialog.Builder(this).setTitle("Cài đặt").setItems(items,(d,i)->{
             if(i==2){typeText();return;}
             if(i==3){
@@ -93,7 +104,20 @@ public class MainActivity extends Activity {
                     }).show();
                 return;
             }
-            if(i==0)automatic=!automatic;else review=!review;
+            if(i==4){
+                pair.select(true,pair.owner);
+                savePair();
+                render(false);
+                return;
+            }
+            if(i==5){
+                if(pair.preferred()!=0){notice("Hãy chọn tiếng Việt ở một trong hai lá cờ");return;}
+                lockVietnamese=!lockVietnamese;
+            }else if(i==0){
+                automatic=!bilingual();
+                lockVietnamese=false;
+            }else review=!review;
+            prefs.edit().putBoolean("lockVi",lockVietnamese).apply();
             prefs.edit().putBoolean("auto",automatic).putBoolean("review",review).apply();
             settings();
         }).show();
@@ -141,7 +165,7 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this).setMessage("Xin phép khách trước khi thu. Dịch vụ nhận giọng có thể gửi âm thanh qua mạng.")
                 .setPositiveButton("Tiếp tục",(d,w)->{prefs.edit().putBoolean("notice",true).apply();begin();})
                 .setNegativeButton("Hủy",null).show();
-        }else if(automatic)start(pair.owner);
+        }else if(locked()||automatic)start(pair.preferred());
         else new AlertDialog.Builder(this).setTitle("Ai đang nói?")
             .setItems(new String[]{NAMES[pair.owner],NAMES[pair.guest]},(d,i)->start(i==0?pair.owner:pair.guest)).show();
     }
@@ -176,7 +200,7 @@ public class MainActivity extends Activity {
             private int preview=-1;
             public void partial(String text,String tag){
                 if(!state.acceptsMicrophone()||text==null)return;
-                int src=automatic?pair.identify(tag,primary):primary;
+                int src=bilingual()?pair.spoken(text,tag,primary):primary;
                 if(preview!=-1 && preview!=src)render(false);
                 preview=src;
                 (src==pair.owner?bottom:top).write("… "+text,true);
@@ -185,13 +209,14 @@ public class MainActivity extends Activity {
                     translateDraft();
                 }
             }
-            public void result(String text,String tag){
+            public void result(java.util.ArrayList<String> choices,String tag){
+                String text=choices.get(0);
                 drafts.reset();
-                int src=automatic?pair.identify(tag,primary):primary;
+                int src=bilingual()?pair.spoken(text,tag,primary):primary;
                 mic.listening(false);
                 render(false);
                 preview=-1;
-                if(review)confirm(text,src);
+                if(review)confirm(text,src,choices);
                 else translate(text,text,src);
             }
             public void error(int code){
@@ -216,7 +241,7 @@ public class MainActivity extends Activity {
         state.start();
         mic.listening(true);
         try {
-            input.start(TAGS[primary],TAGS[pair.other(primary)],automatic);
+            input.start(TAGS[primary],TAGS[pair.other(primary)],bilingual());
         } catch(SecurityException e){
             stop("Không truy cập được mic. Kiểm tra quyền hoặc chọn Gõ câu.");
         }
@@ -245,18 +270,37 @@ public class MainActivity extends Activity {
         translate(text,text,src);
     }
 
-    private void confirm(String original,int src){
+    private void confirm(String original,int src,java.util.List<String> choices){
         if(original==null || original.trim().isEmpty()){stop("Vui lòng nói lại");return;}
         if(!state.review())return;
         notice("Mic đã tạm dừng");
         EditText edit=new EditText(this);
         edit.setText(original);
         edit.setSelection(original.length());
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.addView(edit);
+        java.util.LinkedHashSet<String> variants=new java.util.LinkedHashSet<>(choices);
+        variants.remove(null);
+        if(variants.size()>1){
+            Button alternatives=new Button(this);
+            alternatives.setText("Xem các câu máy nghe được");
+            alternatives.setAllCaps(false);
+            alternatives.setOnClickListener(v->{
+                String[] options=variants.toArray(new String[0]);
+                new AlertDialog.Builder(this).setTitle("Chọn câu đúng")
+                    .setItems(options,(d,i)->{
+                        edit.setText(options[i]);
+                        edit.setSelection(edit.length());
+                    }).show();
+            });
+            form.addView(alternatives);
+        }
         confirmation=new AlertDialog.Builder(this)
                 .setTitle("Kiểm tra câu • "+NAMES[src])
                 .setMessage("Đối chiếu tên, số tiền và diện tích. Câu gốc sẽ được giữ lại nếu bạn sửa."
                         +(src==0?ReviewHints.forVietnamese(original):""))
-                .setView(edit)
+                .setView(form)
                 .setPositiveButton("Dịch",(dialog,which)->translate(original,edit.getText().toString(),src))
                 .setNegativeButton("Nói lại",(dialog,which)->listen())
                 .setOnCancelListener(dialog->stop("Đã dừng"))
@@ -283,7 +327,7 @@ public class MainActivity extends Activity {
             if(!active){
                 state.stop();
             }else if(state.resume(token)){
-                if(automatic)primary=dst;
+                // Keep the initial locale stable across consecutive utterances.
                 listen();
             }
             render(true);

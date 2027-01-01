@@ -38,3 +38,11 @@ Chọn **Gõ câu**, nhập nội dung rồi chọn ngôn ngữ của câu vừa
 ## 4.0.4 — Dịch tạm trong khi nói
 
 Khi dịch vụ nhận giọng gửi kết quả từng phần, hai màn hình hiện bản tạm có dấu …, ưu tiên câu mới nhất. Chỉ câu cuối mới được lưu. Bật Duyệt câu sẽ ngừng dịch tạm cho đến khi bạn xác nhận. Hiệu ứng đánh máy tối đa 170 ms mỗi lần cập nhật, độc lập với thời gian nhận giọng và dịch. Chưa đo độ trễ đầu cuối trên thiết bị.
+
+## 4.0.6 — Thứ tự màn hình và nhận giọng Việt
+
+Lần đầu cập nhật, hai ngôn ngữ đổi chỗ một lần. Cài đặt → Đổi chỗ hai ngôn ngữ để đảo lại. Cờ đầu vẫn điều khiển màn khách phía trên, cờ sau điều khiển màn chủ phía dưới.
+
+Chế độ tự động ưu tiên vi-VN khi có tiếng Việt, không ép đổi tiếng sau từng câu. Ứng dụng xét độ tin cậy Android và chữ viết để chọn chiều dịch. Android 13 trở lên có thể dùng gợi ý từ vựng bất động sản. Không sửa tự động nội dung nhận được.
+
+Trong môi trường ồn, có thể bật Mic chỉ nghe tiếng Việt. Tắt tùy chọn này để nghe hai phía. Duyệt câu cho phép chọn phương án khác khi dịch vụ trả nhiều kết quả. Chưa đo độ chính xác giọng Quảng Trị hoặc thêm bộ lọc âm thanh riêng.
