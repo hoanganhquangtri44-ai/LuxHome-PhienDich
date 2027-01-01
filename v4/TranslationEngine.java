@@ -7,6 +7,7 @@ import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 public final class TranslationEngine implements AutoCloseable {
  private Translator client;
+ private Task<Void> ready;
  private String pair="";
  public synchronized Task<String> translate(String text,String source,String target){
   if(source.equals(target))return Tasks.forResult(text);
@@ -17,7 +18,14 @@ public final class TranslationEngine implements AutoCloseable {
    pair=key;
   }
   final Translator selected=client;
-  return selected.downloadModelIfNeeded(new DownloadConditions.Builder().build()).onSuccessTask(v->selected.translate(text));
+  if(ready==null||(ready.isComplete()&&!ready.isSuccessful()))
+   ready=selected.downloadModelIfNeeded(new DownloadConditions.Builder().build());
+  return ready.onSuccessTask(v->{
+   synchronized(this){
+    if(client!=selected)return Tasks.forException(new IllegalStateException("Language changed"));
+    return selected.translate(text);
+   }
+  });
  }
- @Override public synchronized void close(){if(client!=null){client.close();client=null;}pair="";}
+ @Override public synchronized void close(){ready=null;if(client!=null){client.close();client=null;}pair="";}
 }

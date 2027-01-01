@@ -148,4 +148,27 @@ public class ConversationTest {
         assertEquals(1,p.guest);
         assertEquals(2,p.owner);
     }
+
+    @Test public void liveQueueSkipsIntermediateDrafts(){
+        LiveQueue q=new LiveQueue();
+        q.offer("15",0);
+        LiveQueue.Draft first=q.take();
+        q.offer("15 triệu",0);
+        q.offer("15 triệu một tháng",0);
+        assertNull(q.take());
+        assertTrue(q.finish(first));
+        assertEquals("15 triệu một tháng",q.take().text);
+    }
+
+    @Test public void finalOrLanguageChangeDiscardsLateDraft(){
+        LiveQueue q=new LiveQueue();
+        q.offer("hello",2);
+        LiveQueue.Draft old=q.take();
+        q.offer("xin chào",0);
+        LiveQueue.Draft next=q.take();
+        assertFalse(q.finish(old));
+        q.reset();
+        assertFalse(q.finish(next));
+        assertNull(q.take());
+    }
 }

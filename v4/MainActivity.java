@@ -147,6 +147,21 @@ public class MainActivity extends Activity {
         else new AlertDialog.Builder(this).setTitle("Ai đang nói?")
             .setItems(new String[]{NAMES[pair.owner],NAMES[pair.guest]},(d,i)->start(i==0?pair.owner:pair.guest)).show();
     }
+    private final LiveQueue drafts=new LiveQueue();
+
+    private void translateDraft(){
+        LiveQueue.Draft draft=drafts.take();
+        if(draft==null)return;
+        int dst=pair.other(draft.source);
+        engine.translate(draft.text,CODES[draft.source],CODES[dst]).addOnCompleteListener(task->{
+            if(!drafts.finish(draft)||!state.acceptsMicrophone())return;
+            if(task.isSuccessful() && task.getResult()!=null){
+                (dst==pair.owner?bottom:top).write("… "+task.getResult(),true);
+            }
+            translateDraft();
+        });
+    }
+
     private void start(int source){
         stop("");
         primary=source;
@@ -166,9 +181,14 @@ public class MainActivity extends Activity {
                 int src=automatic?pair.identify(tag,primary):primary;
                 if(preview!=-1 && preview!=src)render(false);
                 preview=src;
-                (src==pair.owner?bottom:top).write(text,true);
+                (src==pair.owner?bottom:top).write("… "+text,true);
+                if(!review&&!text.trim().isEmpty()){
+                    drafts.offer(text,src);
+                    translateDraft();
+                }
             }
             public void result(String text,String tag){
+                drafts.reset();
                 int src=automatic?pair.identify(tag,primary):primary;
                 mic.listening(false);
                 render(false);
@@ -177,6 +197,7 @@ public class MainActivity extends Activity {
                 else translate(text,text,src);
             }
             public void error(int code){
+                drafts.reset();
                 if(code==SpeechRecognizer.ERROR_NO_MATCH || code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
                     render(false);
                     handler.postDelayed(()->listen(),700);
@@ -274,6 +295,7 @@ public class MainActivity extends Activity {
     }
 
     private void stop(String message){
+        drafts.reset();
         active=false;
         if(confirmation!=null){confirmation.dismiss();confirmation=null;}
         state.stop();

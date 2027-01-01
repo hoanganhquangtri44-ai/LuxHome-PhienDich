@@ -80,7 +80,7 @@ final class ConversationPanel extends LinearLayout {
         BreakIterator chars=BreakIterator.getCharacterInstance(Locale.getDefault());
         chars.setText(value);
         typing=ValueAnimator.ofInt(start,value.length());
-        typing.setDuration(Math.min(1200,24L*(value.length()-start)));
+        typing.setDuration(Math.min(170,10L*(value.length()-start)));
         typing.setInterpolator(new android.view.animation.LinearInterpolator());
         typing.addUpdateListener(a->{
             int n=(Integer)a.getAnimatedValue();

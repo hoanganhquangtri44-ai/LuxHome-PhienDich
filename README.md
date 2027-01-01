@@ -31,3 +31,7 @@ Máy chờ 500 mili giây sau tín hiệu đọc xong trước khi nghe tiếp. 
 Chọn **Gõ câu**, nhập nội dung rồi chọn ngôn ngữ của câu vừa gõ. Ứng dụng dịch và đọc mà không mở mic. Nếu đang nghe, chuyển sang gõ sẽ dừng lượt hiện tại.
 
 **Duyệt câu** hiển thị gợi ý từ địa phương cho tiếng Việt. Gợi ý dựa trên từ đơn, có thể không phù hợp ngữ cảnh, không tự sửa nội dung và không thay đổi mô hình nhận giọng. Xoay máy giữ các lượt đã dịch trong bộ nhớ và dừng mic. Xóa lịch sử cần xác nhận.
+
+## 4.0.4 — Dịch tạm trong khi nói
+
+Khi dịch vụ nhận giọng gửi kết quả từng phần, hai màn hình hiện bản tạm có dấu …, ưu tiên câu mới nhất. Chỉ câu cuối mới được lưu và đọc. Bật Duyệt câu sẽ ngừng dịch tạm cho đến khi bạn xác nhận. Hiệu ứng đánh máy tối đa 170 ms mỗi lần cập nhật, độc lập với thời gian nhận giọng và dịch. Chưa đo độ trễ đầu cuối trên thiết bị.
