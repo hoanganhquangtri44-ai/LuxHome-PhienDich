@@ -28,7 +28,7 @@ final class ConversationPanel extends LinearLayout {
         setBackground(bg);
         setPadding(dp(16),dp(9),dp(16),dp(9));
         language=new TextView(context);
-        language.setTextSize(12);
+        language.setTextSize(15);
         language.setTextColor(0xffcedcea);
         language.setGravity(Gravity.END);
         language.setIncludeFontPadding(false);
@@ -61,6 +61,10 @@ final class ConversationPanel extends LinearLayout {
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 
     void language(String name){language.setText(name);}
+    void receiving(boolean active){
+        language.setTextColor(active?0xff80ffd7:0xffcedcea);
+        language.setTypeface(Typeface.DEFAULT,active?Typeface.BOLD:Typeface.NORMAL);
+    }
 
     void display(String prior,String value,boolean animate){
         if(!past.getText().toString().equals(prior)){

@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
     }
 
     private void render(boolean animate){
+        top.receiving(false);bottom.receiving(false);
         top.language(LanguageCatalog.LOCAL[pair.guest]);
         bottom.language(LanguageCatalog.LOCAL[pair.owner]);
         guestFlag.flag(pair.guest);
@@ -203,7 +204,9 @@ public class MainActivity extends Activity {
                 int src=bilingual()?pair.spoken(text,tag,primary):primary;
                 if(preview!=-1 && preview!=src)render(false);
                 preview=src;
-                (src==pair.owner?bottom:top).write("… "+text,true);
+                top.receiving(src==pair.guest);
+                bottom.receiving(src==pair.owner);
+                (src==pair.owner?bottom:top).write("… "+text,false);
                 if(!review&&!text.trim().isEmpty()){
                     drafts.offer(text,src);
                     translateDraft();
@@ -312,7 +315,9 @@ public class MainActivity extends Activity {
         long token=state.beginTranslation();
         if(token<0)return;
         int dst=pair.other(src);
-        (src==pair.owner?bottom:top).write(text,true);
+        top.receiving(src==pair.guest);
+        bottom.receiving(src==pair.owner);
+        (src==pair.owner?bottom:top).write(text,false);
         engine.translate(text,CODES[src],CODES[dst]).addOnCompleteListener(task->{
             if(!task.isSuccessful()){
                 if(state.translating(token))stop("Không dịch được. Kiểm tra kết nối mạng.");

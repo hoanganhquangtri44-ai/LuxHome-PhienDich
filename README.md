@@ -46,3 +46,7 @@ Lần đầu cập nhật, hai ngôn ngữ đổi chỗ một lần. Cài đặt
 Chế độ tự động ưu tiên vi-VN khi có tiếng Việt, không ép đổi tiếng sau từng câu. Ứng dụng xét độ tin cậy Android và chữ viết để chọn chiều dịch. Android 13 trở lên có thể dùng gợi ý từ vựng bất động sản. Không sửa tự động nội dung nhận được.
 
 Trong môi trường ồn, có thể bật Mic chỉ nghe tiếng Việt. Tắt tùy chọn này để nghe hai phía. Duyệt câu cho phép chọn phương án khác khi dịch vụ trả nhiều kết quả. Chưa đo độ chính xác giọng Quảng Trị hoặc thêm bộ lọc âm thanh riêng.
+
+## 4.0.7 — Hiển thị câu gốc
+
+Tên ngôn ngữ đang nhận lời hiện màu xanh sáng. Câu gốc hiện ngay khi nhận kết quả, bản dịch vẫn có hiệu ứng đánh máy.
