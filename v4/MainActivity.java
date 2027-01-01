@@ -3,17 +3,12 @@ package com.luxhome.phiendich;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.graphics.drawable.GradientDrawable;
-import android.text.SpannableStringBuilder;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.ForegroundColorSpan;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
 import android.speech.SpeechRecognizer;
 import android.view.*;
 import android.widget.*;
-import java.util.Locale;
 import static com.luxhome.phiendich.LanguageCatalog.*;
 
 public class MainActivity extends Activity {
@@ -26,166 +21,132 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SpeechInput input;
     private SpeechOutput output;
-    private Spinner guest;
-    private CheckBox auto, review;
     private AlertDialog confirmation;
+    private final LanguagePair pair=new LanguagePair();
+    private SharedPreferences prefs;
+    private boolean active,automatic,review;
+    private int primary;
+    private MidnightButton guestFlag,ownerFlag,mic;
+    private ConversationPanel top,bottom;
 
-    private int dp(int units){
-        return Math.round(units*getResources().getDisplayMetrics().density);
-    }
-
-    private GradientDrawable rounded(int color){
-        GradientDrawable bg=new GradientDrawable();
-        bg.setColor(color);
-        bg.setCornerRadius(dp(16));
-        return bg;
-    }
-    private TextView status, top, bottom;
-    private Button mine, theirs;
-    private int language = 1, primary;
-    private boolean active;
-
-    private TextView panel(LinearLayout parent, int color, int rotation) {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setRotation(rotation);
-        scroll.setBackground(rounded(color));
-        TextView text = new TextView(this);
-        text.setTextSize(23);
-        text.setTextColor(0xffffffff);
-        text.setPadding(dp(16),dp(12),dp(16),dp(12));
-        scroll.addView(text);
-        LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(-1,0,1);
-        box.setMargins(dp(8),dp(6),dp(8),dp(6));
-        parent.addView(scroll,box);
-        return text;
-    }
-
-    private Button button(LinearLayout row, String label, Runnable action) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(v -> action.run());
-        boolean talk=label.endsWith("nói");
-        b.setBackground(rounded(talk?(label.startsWith("Tôi")?0xff60e6c1:0xff95c6ff):0xff233149));
-        b.setTextColor(talk?0xff071526:0xffe7efff);
-        b.setTextSize(14);
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setPadding(dp(3),0,dp(3),0);
-        LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,-2,1);
-        size.setMargins(dp(4),dp(2),dp(4),dp(2));
-        row.addView(b,size);
-        return b;
-    }
-
-    @Override public void onCreate(Bundle saved) {
+    @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         state=(ConversationState)getLastNonConfigurationInstance();
         if(state==null)state=new ConversationState();
-        if(saved!=null)language=saved.getInt("guest",1);
-        output = new SpeechOutput(this);
-        LinearLayout root = new LinearLayout(this);
+        prefs=getSharedPreferences("midnight",MODE_PRIVATE);
+        pair.select(true,prefs.getInt("guest",1));
+        pair.select(false,prefs.getInt("owner",2));
+        automatic=prefs.getBoolean("auto",true);
+        review=prefs.getBoolean("review",false);
+        output=new SpeechOutput(this);
+        LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff080f20);
-        root.setOnApplyWindowInsetsListener((v,i) -> {
+        root.setBackgroundColor(0xff192b3c);
+        root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                     i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i;
         });
-        top = panel(root,0xff152c4c,180);
-        LinearLayout options = new LinearLayout(this);
-        root.addView(options);
-        guest = new Spinner(this);
-        String[] labels = new String[NAMES.length-1];
-        for(int i=1;i<NAMES.length;i++) labels[i-1]=FLAGS[i]+" "+NAMES[i];
-        guest.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));
-        guest.setSelection(language-1);
-        options.addView(guest,new LinearLayout.LayoutParams(0,-2,1));
-        auto = new CheckBox(this);
-        auto.setText("Tự nhận diện");
-        auto.setEnabled(Build.VERSION.SDK_INT>=34);
-        options.addView(auto);
-        LinearLayout actions = new LinearLayout(this);
-        root.addView(actions);
-        mine = button(actions,"Tôi nói",()->start(0));
-        theirs = button(actions,"Khách nói",()->start(language));
-        button(actions,"Dừng",()->stop("Đã dừng"));
-        LinearLayout tools = new LinearLayout(this);
-        root.addView(tools);
-        review=new CheckBox(this);
-        review.setText("Duyệt câu");
-        review.setTextSize(13);
-        tools.addView(review);
-        if(saved!=null){
-            review.setChecked(saved.getBoolean("review"));
-            auto.setChecked(saved.getBoolean("auto"));
-        }
-        button(tools,"Gõ câu",this::typeText);
-        button(tools,"Sao chép",()-> {
-            StringBuilder s = new StringBuilder();
-            for(ConversationState.Turn t:state.history())
-                s.append(t.original.equals(t.source)?"":"Gốc: "+t.original+"\n").append(t.source).append("\n").append(t.target).append("\n\n");
-            if(s.length()>0) getSystemService(ClipboardManager.class)
-                    .setPrimaryClip(ClipData.newPlainText("LuxHome",s.toString()));
-        });
-        button(tools,"Xóa",()->new AlertDialog.Builder(this)
-                .setTitle("Xóa toàn bộ hội thoại?")
-                .setNegativeButton("Hủy",null)
-                .setPositiveButton("Xóa",(dialog,which)-> {
-            stop("Đã xóa");
-            state.clear();
-            render();
-        }).show());
-        status = new TextView(this);
-        status.setMaxLines(2);
-        status.setPadding(dp(10),dp(4),dp(10),dp(4));
-        status.setTextColor(0xff9de6bb);
-        status.setGravity(Gravity.CENTER);
-        status.setText("Xin phép khách trước khi thu. Dịch vụ nhận giọng có thể gửi âm thanh qua mạng.");
-        root.addView(status);
-        bottom = panel(root,0xff103538,0);
-        guest.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-            public void onNothingSelected(AdapterView<?> p){}
-            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
-                if(language!=pos+1) {
-                    stop("Đã đổi ngôn ngữ");
-                    language=pos+1;render();
-                }
-            }
-        });
+        top=new ConversationPanel(this,true);
+        bottom=new ConversationPanel(this,false);
+        LinearLayout bar=new LinearLayout(this);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        root.addView(top,new LinearLayout.LayoutParams(-1,0,47));
+        root.addView(bar,new LinearLayout.LayoutParams(-1,0,6));
+        root.addView(bottom,new LinearLayout.LayoutParams(-1,0,47));
+        control(bar,MidnightButton.Icon.SETTINGS,"Cài đặt",this::settings);
+        guestFlag=control(bar,MidnightButton.Icon.GUEST,"Khách",()->choose(true));
+        ownerFlag=control(bar,MidnightButton.Icon.OWNER,"Bạn",()->choose(false));
+        mic=control(bar,MidnightButton.Icon.MIC,"Bắt đầu phiên dịch",this::begin);
+        control(bar,MidnightButton.Icon.STOP,"Dừng",()->stop("Đã dừng"));
+        control(bar,MidnightButton.Icon.COPY,"Sao chép",this::copy);
         setContentView(root);
-        render();
+        render(false);
     }
 
-    private void render() {
-        SpannableStringBuilder vi=new SpannableStringBuilder(), foreign=new SpannableStringBuilder();
+    private MidnightButton control(LinearLayout bar,MidnightButton.Icon icon,String label,Runnable run){
+        MidnightButton button=new MidnightButton(this,icon,label,run);
+        bar.addView(button,new LinearLayout.LayoutParams(0,-1,1));
+        return button;
+    }
+
+    private void choose(boolean upper){
+        stop("");
+        String[] names=new String[LanguagePair.SUPPORTED.length];
+        for(int i=0;i<names.length;i++)names[i]=NAMES[LanguagePair.SUPPORTED[i]];
+        new AlertDialog.Builder(this).setTitle(upper?"Ngôn ngữ của khách":"Ngôn ngữ của bạn")
+            .setItems(names,(d,i)->{
+                pair.select(upper,LanguagePair.SUPPORTED[i]);
+                prefs.edit().putInt("guest",pair.guest).putInt("owner",pair.owner).apply();
+                render(false);
+            }).show();
+    }
+
+    private void settings(){
+        stop("");
+        String[] items={(automatic?"✓ ":"")+"Tự nhận diện hai ngôn ngữ",
+                (review?"✓ ":"")+"Duyệt câu","Gõ câu","Xóa lịch sử"};
+        new AlertDialog.Builder(this).setTitle("Cài đặt").setItems(items,(d,i)->{
+            if(i==2){typeText();return;}
+            if(i==3){
+                new AlertDialog.Builder(this).setTitle("Xóa toàn bộ hội thoại?")
+                    .setNegativeButton("Hủy",null).setPositiveButton("Xóa",(a,w)->{
+                        state.clear();render(false);
+                    }).show();
+                return;
+            }
+            if(i==0)automatic=!automatic;else review=!review;
+            prefs.edit().putBoolean("auto",automatic).putBoolean("review",review).apply();
+            settings();
+        }).show();
+    }
+
+    private void copy(){
+        StringBuilder s=new StringBuilder();
         for(ConversationState.Turn t:state.history()){
-            boolean fromVi=t.sourceLanguage.equals("vi");
-            if(!t.original.equals(t.source))
-                appendLine(fromVi?vi:foreign,"Gốc: "+t.original);
-            appendLine(vi,fromVi?t.source:t.target);
-            appendLine(foreign,fromVi?t.target:t.source);
+            if(!t.original.equals(t.source))s.append("Gốc: ").append(t.original).append("\n");
+            s.append(t.source).append("\n").append(t.target).append("\n\n");
         }
-        show(bottom,vi.length()==0?"🇻🇳  Tiếng Việt":vi);
-        show(top,foreign.length()==0?FLAGS[language]+"  "+NAMES[language]:foreign);
+        if(s.length()==0){notice("Chưa có hội thoại");return;}
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("LuxHome",s.toString()));
+        if(Build.VERSION.SDK_INT<33)notice("Đã sao chép");
     }
 
-    private void appendLine(SpannableStringBuilder lines,String value){
-        if(lines.length()>0){
-            int start=android.text.TextUtils.lastIndexOf(lines, '\n')+1;
-            lines.setSpan(new RelativeSizeSpan(.72f),start,lines.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            lines.setSpan(new ForegroundColorSpan(0xffa4bbce),start,lines.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            lines.append("\n");
+    private void render(boolean animate){
+        top.language(LanguageCatalog.LOCAL[pair.guest]);
+        bottom.language(LanguageCatalog.LOCAL[pair.owner]);
+        guestFlag.flag(pair.guest);
+        ownerFlag.flag(pair.owner);
+        StringBuilder upper=new StringBuilder(),lower=new StringBuilder();
+        String u="",l="";
+        for(ConversationState.Turn t:state.history()){
+            boolean fromOwner=t.sourceLanguage.equals(CODES[pair.owner]);
+            if(!(fromOwner?t.targetLanguage:t.sourceLanguage).equals(CODES[pair.guest])
+                || !(fromOwner?t.sourceLanguage:t.targetLanguage).equals(CODES[pair.owner]))continue;
+            if(!u.isEmpty())upper.append(u).append('\n');
+            if(!l.isEmpty())lower.append(l).append('\n');
+            if(!t.original.equals(t.source))(fromOwner?lower:upper).append("Gốc: ").append(t.original).append('\n');
+            u=fromOwner?t.target:t.source;
+            l=fromOwner?t.source:t.target;
         }
-        lines.append(value);
+        top.display(upper.toString().trim(),u,animate);
+        bottom.display(lower.toString().trim(),l,animate);
     }
 
-    private void show(TextView view,CharSequence text){
-        view.setText(text);
-        ScrollView scroll=(ScrollView)view.getParent();
-        scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    private void notice(String msg){
+        if(!msg.isEmpty())Toast.makeText(this,msg,Toast.LENGTH_SHORT).show();
     }
 
+    private void begin(){
+        if(active||state.phase()!=ConversationState.Phase.STOPPED)return;
+        if(!prefs.getBoolean("notice",false)){
+            new AlertDialog.Builder(this).setMessage("Xin phép khách trước khi thu. Dịch vụ nhận giọng có thể gửi âm thanh qua mạng.")
+                .setPositiveButton("Tiếp tục",(d,w)->{prefs.edit().putBoolean("notice",true).apply();begin();})
+                .setNegativeButton("Hủy",null).show();
+        }else if(automatic)start(pair.owner);
+        else new AlertDialog.Builder(this).setTitle("Ai đang nói?")
+            .setItems(new String[]{NAMES[pair.owner],NAMES[pair.guest]},(d,i)->start(i==0?pair.owner:pair.guest)).show();
+    }
     private void start(int source){
         stop("");
         primary=source;
@@ -197,26 +158,27 @@ public class MainActivity extends Activity {
             stop("Không có dịch vụ giọng nói. Chọn Gõ câu để dịch.");
             return;
         }
-        guest.setEnabled(false);
-        auto.setEnabled(false);
         active=true;
         input=new SpeechInput(this,new SpeechInput.Callback(){
-            public void partial(String text){
-                if(state.acceptsMicrophone()) status.setText(text);
+            private int preview=-1;
+            public void partial(String text,String tag){
+                if(!state.acceptsMicrophone()||text==null)return;
+                int src=automatic?pair.identify(tag,primary):primary;
+                if(preview!=-1 && preview!=src)render(false);
+                preview=src;
+                (src==pair.owner?bottom:top).write(text,true);
             }
             public void result(String text,String tag){
-                int src=primary;
-                if(auto.isChecked()){
-                    String code=Locale.forLanguageTag(tag).getLanguage();
-                    if(code.equals(CODES[language])) src=language;
-                    else if(code.equals("vi")) src=0;
-                }
-                if(review.isChecked())confirm(text,src);
+                int src=automatic?pair.identify(tag,primary):primary;
+                mic.listening(false);
+                render(false);
+                preview=-1;
+                if(review)confirm(text,src);
                 else translate(text,text,src);
             }
             public void error(int code){
                 if(code==SpeechRecognizer.ERROR_NO_MATCH || code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
-                    status.setText("Chưa nghe rõ, vui lòng nói lại");
+                    render(false);
                     handler.postDelayed(()->listen(),700);
                 } else stop("Lỗi mic "+code+". Thử tắt tự nhận diện và chọn người nói.");
             }
@@ -226,26 +188,19 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
-        if(request==1) status.setText(results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED
-                ?"Đã cấp quyền mic. Chọn người nói để bắt đầu.":"Cần quyền mic để phiên dịch");
+        if(request==1 && results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)start(primary);
+        else notice("Cần quyền mic để phiên dịch");
     }
 
     private void listen(){
         if(!active)return;
         state.start();
-        status.setText("Đang nghe • "+NAMES[primary]);
+        mic.listening(true);
         try {
-            input.start(TAGS[primary],TAGS[primary==0?language:0],auto.isChecked());
+            input.start(TAGS[primary],TAGS[pair.other(primary)],automatic);
         } catch(SecurityException e){
             stop("Không truy cập được mic. Kiểm tra quyền hoặc chọn Gõ câu.");
         }
-    }
-
-    @Override protected void onSaveInstanceState(Bundle out){
-        out.putInt("guest",language);
-        out.putBoolean("review",review.isChecked());
-        out.putBoolean("auto",auto.isChecked());
-        super.onSaveInstanceState(out);
     }
 
     private void typeText(){
@@ -258,8 +213,8 @@ public class MainActivity extends Activity {
         confirmation=new AlertDialog.Builder(this)
                 .setTitle("Chọn ngôn ngữ của câu bạn nhập")
                 .setView(edit)
-                .setPositiveButton(NAMES[0],(d,w)->typed(edit,0))
-                .setNegativeButton(NAMES[language],(d,w)->typed(edit,language))
+                .setPositiveButton(NAMES[pair.owner],(d,w)->typed(edit,pair.owner))
+                .setNegativeButton(NAMES[pair.guest],(d,w)->typed(edit,pair.guest))
                 .setNeutralButton("Hủy",(d,w)->stop("Đã dừng"))
                 .setOnCancelListener(d->stop("Đã dừng"))
                 .show();
@@ -268,15 +223,13 @@ public class MainActivity extends Activity {
     private void typed(EditText edit,int src){
         String text=edit.getText().toString();
         if(text.trim().isEmpty()){stop("Chưa nhập câu");return;}
-        guest.setEnabled(false);
-        auto.setEnabled(false);
         translate(text,text,src);
     }
 
     private void confirm(String original,int src){
         if(original==null || original.trim().isEmpty()){stop("Vui lòng nói lại");return;}
         if(!state.review())return;
-        status.setText("Mic đã tạm dừng");
+        notice("Mic đã tạm dừng");
         EditText edit=new EditText(this);
         edit.setText(original);
         edit.setSelection(original.length());
@@ -295,25 +248,25 @@ public class MainActivity extends Activity {
         if(text==null || text.trim().isEmpty()){stop("Vui lòng nói lại");return;}
         long token=state.beginTranslation();
         if(token<0)return;
-        int dst=src==0?language:0;
-        mine.setEnabled(false);
-        theirs.setEnabled(false);
-        status.setText("Đang dịch • Lần đầu cần mạng để tải gói ngôn ngữ");
+        int dst=pair.other(src);
+        (src==pair.owner?bottom:top).write(text,true);
         engine.translate(text,CODES[src],CODES[dst]).addOnCompleteListener(task->{
             if(!task.isSuccessful()){
                 if(state.translating(token))stop("Không dịch được. Kiểm tra kết nối mạng.");
                 return;
             }
             String result=task.getResult();
+            if(result==null||result.trim().isEmpty()){
+                if(state.translating(token))stop("Chưa có bản dịch. Hãy thử lại.");
+                return;
+            }
             if(!state.translated(token,new ConversationState.Turn(original,text,result,CODES[src],CODES[dst])))return;
-            render();
-            status.setText("Đang đọc • "+NAMES[dst]);
+            render(true);
+
             if(!output.speak(result,TAGS[dst],1f,()->{
                 if(!active){stop("Đã dịch • Mic đã tắt");return;}
                 if(state.resume(token)){
-                    mine.setEnabled(true);
-                    theirs.setEnabled(true);
-                    if(auto.isChecked())primary=dst;
+                    if(automatic)primary=dst;
                     listen();
                 }
             },()->stop("Giọng đọc bị gián đoạn. Chọn người nói để tiếp tục.")))stop("Đã dịch. Kiểm tra giọng đọc "+NAMES[dst]+" trên máy.");
@@ -327,15 +280,13 @@ public class MainActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         if(input!=null){input.close();input=null;}
         output.stop();
-        guest.setEnabled(true);
-        auto.setEnabled(Build.VERSION.SDK_INT>=34);
-        mine.setEnabled(true);
-        theirs.setEnabled(true);
-        status.setText(message);
+        mic.listening(false);
+        render(false);
+        notice(message);
     }
 
     @Override protected void onStop(){
-        stop("Đã dừng");
+        stop("");
         super.onStop();
     }
 

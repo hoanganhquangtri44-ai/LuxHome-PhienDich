@@ -9,7 +9,7 @@ import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 public final class SpeechInput implements AutoCloseable {
- public interface Callback {void partial(String text);void result(String text,String language);void error(int code);}
+ public interface Callback {void partial(String text,String tag);void result(String text,String language);void error(int code);}
  private final SpeechRecognizer recognizer;
  private String detected;
  private boolean enabled;
@@ -23,9 +23,9 @@ public final class SpeechInput implements AutoCloseable {
    public void onEndOfSpeech(){}
    public void onError(int e){if(enabled){enabled=false;callback.error(e);}}
    public void onResults(Bundle b){if(!enabled)return;enabled=false;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())callback.result(a.get(0),detected);else callback.error(SpeechRecognizer.ERROR_NO_MATCH);}
-   public void onPartialResults(Bundle b){if(!enabled)return;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())callback.partial(a.get(0));}
+   public void onPartialResults(Bundle b){if(!enabled)return;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())callback.partial(a.get(0),detected);}
    public void onEvent(int e,Bundle b){}
-   public void onLanguageDetection(Bundle b){if(enabled&&Build.VERSION.SDK_INT>=34){String s=b.getString("detected_language");if(s!=null)detected=s;}}
+   public void onLanguageDetection(Bundle b){if(enabled&&Build.VERSION.SDK_INT>=34){String s=b.getString(SpeechRecognizer.DETECTED_LANGUAGE);if(s!=null)detected=s;}}
   });
  }
  public void start(String primary,String secondary,boolean automatic){

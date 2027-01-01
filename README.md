@@ -2,7 +2,13 @@
 
 Bản thử nghiệm Android độc lập. Mã gói com.luxhome.phiendich.v4 cho phép giữ bản 3.6 trên máy. Tệp ZIP và quy trình blank.yml vẫn dành cho 3.6.
 
-Chọn tiếng của khách rồi nhấn **Tôi nói** hoặc **Khách nói**. Sau khi cấp quyền mic, nhấn lại. Khi tắt tự nhận diện, máy tiếp tục nghe cùng một bên sau khi đọc. Nhấn nút phía kia để chuyển. Nhấn Dừng để đổi ngôn ngữ. Tự nhận diện cần Android 14 trở lên và dịch vụ nhận giọng hỗ trợ cặp ngôn ngữ đã chọn.
+## Midnight 4.0.3 — bố cục đã chốt
+
+Hai vùng bằng nhau, trên dành cho khách xoay 180°, dưới dành cho chủ. Mỗi vùng hiện tên ngôn ngữ bằng tiếng tương ứng, hai dòng lịch sử cuộn riêng và câu mới màu trắng có hiệu ứng đánh máy. Nền xanh đêm pha xám. Không logo lớn.
+
+Thanh giữa rộng 100%, cao 6% diện tích hiển thị theo chiều dọc, mỗi vùng hội thoại 47%. Sáu nút cách đều từ trái sang phải gồm Cài đặt, cờ khách, cờ chủ, Mic, Dừng và Sao chép. Không nhãn chữ trên thanh, không nút AUTO. Chạm cờ để chọn. Chọn trùng phía kia sẽ đổi chỗ. Máy lưu cặp gần nhất. Mặc định Nga và Anh. Danh sách tạm dùng Việt, Nga, Anh, Trung, Hàn, chờ xác nhận.
+
+Nhấn mic một lần để bắt đầu. Tự nhận diện bật mặc định, cần Android 14 và dịch vụ giọng nói hỗ trợ cả hai tiếng. Máy ưu tiên tiếng của chủ trước rồi ưu tiên bên đối diện sau mỗi lượt. Khi không có tín hiệu nhận diện, máy dùng tiếng đang được ưu tiên. Để chọn thủ công, vào Cài đặt tắt tự nhận diện rồi nhấn mic chọn người nói. Để đổi bên thủ công, nhấn Dừng rồi nhấn mic. Duyệt câu, Gõ câu và Xóa lịch sử nằm trong Cài đặt. Sao chép lấy toàn bộ hội thoại kể cả cặp cũ.
 
 ML Kit tải gói dịch qua mạng khi dùng lần đầu. Dịch vụ nhận giọng của hệ thống có thể xử lý âm thanh qua mạng. Lịch sử nằm trong bộ nhớ của màn hình và được giữ khi xoay máy nhưng có thể mất khi đóng ứng dụng. Sao chép sẽ đưa nội dung vào bộ nhớ tạm của hệ thống. Đối chiếu giá, tiền cọc, diện tích và địa chỉ trước khi sử dụng.
 

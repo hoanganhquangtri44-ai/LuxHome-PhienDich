@@ -120,4 +120,32 @@ public class ConversationTest {
         }
         assertEquals(100,state.history().size());
     }
+
+    @Test public void allMidnightDirections(){
+        for(int upper:LanguagePair.SUPPORTED)for(int lower:LanguagePair.SUPPORTED){
+            if(upper==lower)continue;
+            LanguagePair p=new LanguagePair();
+            p.select(true,upper);
+            p.select(false,lower);
+            assertEquals(upper,p.guest);
+            assertEquals(lower,p.owner);
+            assertEquals(lower,p.other(upper));
+            assertEquals(upper,p.other(lower));
+            assertEquals(upper,p.identify(LanguageCatalog.TAGS[upper],lower));
+            assertEquals(lower,p.identify(LanguageCatalog.TAGS[lower],upper));
+            assertEquals(lower,p.identify("de-DE",lower));
+        }
+    }
+
+    @Test public void selectingOppositeFlagSwapsSides(){
+        LanguagePair p=new LanguagePair();
+        assertEquals("Русский",LanguageCatalog.LOCAL[p.guest]);
+        assertEquals("English",LanguageCatalog.LOCAL[p.owner]);
+        p.select(false,1);
+        assertEquals(2,p.guest);
+        assertEquals(1,p.owner);
+        p.select(true,1);
+        assertEquals(1,p.guest);
+        assertEquals(2,p.owner);
+    }
 }
