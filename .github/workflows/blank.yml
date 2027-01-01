@@ -33,6 +33,31 @@ jobs:
           printf '%s\n' '{"appId":"com.luxhome.phiendich","appName":"LuxHome Phien Dich","webDir":"www"}' > capacitor.config.json
           npx cap add android
           npx cap sync android
+      - name: Configure microphone permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          if 'android.permission.RECORD_AUDIO' not in s:
+              s = s.replace('</manifest>', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>')
+          p.write_text(s)
+          PY
+          cat > android/app/src/main/java/com/luxhome/phiendich/MainActivity.java <<'JAVA'
+          package com.luxhome.phiendich;
+          import android.Manifest;
+          import android.os.Bundle;
+          import android.content.pm.PackageManager;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+              @Override public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+                  }
+              }
+          }
+          JAVA
       - name: Build APK
         run: |
           cd android
